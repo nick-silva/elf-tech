@@ -80,6 +80,7 @@ function moves(u, o, beast) { const G = u.uG.value; SET.moves(G, o); if (beast) 
 
 const MIDB = () => V3(...SET.view.mid);
 const B = SC.build = { mv: { open: 0, cap: 0, wake: 0, hit: 0 }, want: { open: 0, cap: 0, wake: 0 }, items: [], ghosts: [], fly: [], put: [], held: null, az: .6, el: .6, zoom: 1, loose: [] };
+beforeSet.push(() => { if (B.unfree) { B.unfree(); B.clear(); } B.pages = {}; });
 Object.assign(B, {
   enter(a = {}) { const was = SET.id, w0 = DATA.who; place(a); if (was !== SET.id) this.pages = {}; if (was !== SET.id || w0 !== DATA.who) this.keepWant = null; this.clear(); this.mode = ''; this.pages = this.pages || {}; this.card = null; this.want = { open: 0, cap: 0, wake: 0 }; Object.assign(this.mv, { open: 0, cap: 0, wake: 0, hit: 0 }); this.az = this.azT = .6; this.elT = this.el = .6; this.zoom = 1; this.shown = 0; this.jump = null; this.turns = {}; SND.hum(.05); SND.music(true);
     if (SAVE.done && SAVE.step >= STEPS.length) { this.shown = PIECES; this.free(); return; } if (SAVE.step >= STEPS.length) SAVE.step = 0; const s = STEPS[SAVE.step]; this.shown = s.from; const mid = s.n > 0 || SAVE.placed.length; const keep = SAVE.placed.slice(); this.load(SAVE.step, mid ? 'neat' : 'bag', keep); },

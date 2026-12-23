@@ -217,8 +217,8 @@ const SHAPE = {
   claw(g, s, big) { const L = big ? 2.9 : 2.2, w = big ? .55 : .42, t = big ? -s * .55 : s * .35; g.solid([[-w, .1, 0], [w, .1, 0], [t + .16, .15, L], [t - .16, .15, L], [-w, .95, 0], [w, .95, 0], [t + .12, .6, L], [t - .12, .6, L]], flip(SIX).map(f => f)); for (let i = 0; i < 2; i++) { const z = .8 + i * .7, k = z / L; g.ball((t * k) + (big ? -s : s) * (w * (1 - k) + .1), .45, z, .16, 6); } },
   link(g, k, i) { inside(g, [RX([-.12, .04, .25, .6, .95, 1.3][i])], () => { g.cyl(0, 0, 0, .62 * k, .92 * k, .62, 12); g.cyl(0, .62, 0, .92 * k, .6 * k, .62, 12); }); },
   bulb(g) { g.ball(0, .2, 0, .78, 12); }, sting(g) { inside(g, [RX(2.1)], () => g.cyl(0, 0, 0, .46, 0, 2.2, 10)); },
-  // the little people: our own bell-shaped folk, not anybody's minifigure. L and R are the arm groups when they can be posed
-  figbody(g, who, L = 0, R = 0, LB = 0, RB = 0) { const c = g.col, G = g.grp, m = g.m.clone(), boots = { pip: 'dark', dot: 'brown', quill: 'dark', rivet: 'grey', mummy: 'white', king: 'gold', jack: 'gold' }[who];
+  // the little people: our own bell-shaped folk, not anybody's figure. L and R are the arm groups when they can be posed
+  figbody(g, who, L = 0, R = 0, LB = 0, RB = 0) { const c = g.col, G = g.grp, m = g.m.clone(), boots = { pip: 'dark', dot: 'brown', quill: 'dark', rivet: 'grey', mummy: 'white', king: 'gold', jack: 'gold' }[who] || FOLK[who].boots;
     g.color(boots); if (LB) { g.grp = LB; g.box(-.32, 0, .1, .5, .3, .85).cyl(-.32, .2, 0, .17, .17, .5, 8); g.grp = RB; g.box(.32, 0, .1, .5, .3, .85).cyl(.32, .2, 0, .17, .17, .5, 8); g.grp = G; } else g.box(-.32, 0, .1, .5, .3, .85).box(.32, 0, .1, .5, .3, .85); g.col = c; g.cyl(0, .3, 0, .74, .42, 1.3, 14); const belt = (h, k) => { g.color(h).cyl(0, .8, 0, .63, .6, .2, 14); g.color(k).box(0, .78, .55, .3, .24, .14); };
     if (who === 'pip') { g.color('white').cyl(0, .3, 0, .79, .77, .16, 14); belt('dark', 'gold'); }
     if (who === 'dot') { belt('brown', 'gold'); g.color('gold').box(.45, .4, .5, .4, .4, .2); }
@@ -227,15 +227,16 @@ const SHAPE = {
     if (who === 'mummy') { g.edge = [.55, .6, .7]; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283, b = (k + 1) / 14 * 6.283; for (let i = 0; i < 3; i++) { const q = t => { const y = .55 + i * .36 + Math.sin(t) * .1, r = .745 - (y - .3) / 1.3 * .32; return [Math.cos(t) * r, y, Math.sin(t) * r]; }; g.line(q(a), q(b)); } } g.edge = null; }
     if (who === 'king') { g.color('gold').cyl(0, 1.1, 0, .64, .5, .45, 14); g.color('red').ball(0, 1.05, .52, .14, 6); g.color('gold').box(0, .3, .56, .34, .7, .2); }
     if (who === 'jack') { g.color('gold').cyl(0, 1.2, 0, .6, .5, .34, 14); g.color('white').cyl(0, .3, 0, .78, .66, .5, 14); belt('gold', 'red'); }
-    const hand = { mummy: 'white', dot: 'skin2', king: 'skin2', jack: 'skin2', rivet: 'grey' }[who] || 'skin';
+    if (FOLK[who] && FOLK[who].body) { FOLK[who].body(g, belt); g.col = c; }
+    const hand = { mummy: 'white', dot: 'skin2', king: 'skin2', jack: 'skin2', rivet: 'grey' }[who] || (FOLK[who] || {}).hand || 'skin';
     for (const s of [-1, 1]) { if (L) g.grp = s < 0 ? L : R; g.m.copy(m).multiply(T3(s * .45, 1.38, 0)).multiply(RZ(-s * 2.55)); g.col = c; g.cyl(0, 0, 0, .2, .16, .75, 8); g.color(hand).ball(0, .86, 0, .19, 8); }
     g.m.copy(m); g.grp = G; g.col = c; },
   fighead(g, who) { const c = g.col; g.ball(0, .5, 0, .58, 14); g.color('black'); if (who === 'mummy') { g.color('#c9d2de').box(0, .66, .3, 1.0, .1, .66).box(0, .24, .3, .9, .1, .62); g.color('black').box(0, .42, .42, .72, .19, .36); g.color('glow').ball(-.18, .52, .6, .08, 6).ball(.18, .52, .6, .08, 6); g.col = c; return; }
-    g.ball(-.2, .56, .5, .085, 6).ball(.2, .56, .5, .085, 6); g.color(who === 'jack' ? 'dark' : 'red').box(0, .27, .5, .22, .05, .08); g.col = c;
-    if (['pip', 'dot', 'quill', 'rivet'].includes(who)) for (const s of [-1, 1]) g.solid([[s * .5, .42, -.1], [s * .5, .7, 0], [s * .5, .42, .1], [s * 1.0, .85, 0]], s < 0 ? [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]] : flip([[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]));
+    g.ball(-.2, .56, .5, .085, 6).ball(.2, .56, .5, .085, 6); g.color(who === 'jack' ? 'dark' : 'red').box(0, .27, .5, .22, .05, .08); g.col = c; if (FOLK[who] && FOLK[who].head) { FOLK[who].head(g); g.col = c; }
+    if (['pip', 'dot', 'quill', 'rivet'].includes(who) || (FOLK[who] || {}).ears) for (const s of [-1, 1]) g.solid([[s * .5, .42, -.1], [s * .5, .7, 0], [s * .5, .42, .1], [s * 1.0, .85, 0]], s < 0 ? [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]] : flip([[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]));
     if (who === 'quill') { g.color('white').cyl(0, -.42, .3, .1, .4, .7, 10).ball(-.14, .36, .54, .13, 6).ball(.14, .36, .54, .13, 6); g.color('gold').box(-.2, .5, .57, .28, .05, .05).box(.2, .5, .57, .28, .05, .05); } if (who === 'rivet') g.color('dark').box(.2, .3, .5, .16, .1, .06); if (who === 'dot') g.color('dark').ball(0, .62, -.16, .6, 12).cyl(-.55, -.25, -.1, .12, .2, .7, 8).cyl(.55, -.25, -.1, .12, .2, .7, 8);
     if (who === 'king') g.color('dark').box(0, .72, .48, .6, .06, .1); g.col = c; },
-  hat(g, who) { const c = g.col;
+  hat(g, who) { const c = g.col; if (FOLK[who]) { FOLK[who].hat(g); g.col = c; return; }
     if (who === 'pip') { g.color('white').cyl(0, .78, 0, .64, .6, .24, 14); g.col = c; g.cyl(0, 1.0, 0, .55, .08, 1.3, 14); g.color('gold').ball(0, 2.35, 0, .19, 8); }
     if (who === 'dot') { g.cyl(0, .78, 0, 1.05, 1, .1, 16); g.cyl(0, .88, 0, .64, .4, .45, 14); g.color('red').cyl(0, .88, 0, .67, .63, .13, 14); }
     if (who === 'quill') { g.cyl(0, .74, .05, .86, .8, .12, 16); g.ball(0, .84, 0, .62, 14, .8); g.color('brown').cyl(0, .86, 0, .66, .64, .12, 14); }
@@ -244,7 +245,7 @@ const SHAPE = {
     if (who === 'king') { g.cyl(0, .74, 0, .65, .61, .3, 14); g.color('blue'); for (const s of [-1, 1]) g.box(s * .6, -.15, -.05, .22, 1.15, .7); g.box(0, -.1, -.52, 1.25, 1.15, .2); g.cyl(0, 1.02, 0, .61, .36, .32, 14); g.color('red').ball(0, .95, .62, .14, 6); g.color('gold').cyl(0, 1.02, .58, .07, .02, .5, 6); }
     if (who === 'jack') { g.ball(0, .6, -.04, .68, 14, .9); g.solid([[-.26, .2, .5], [.26, .2, .5], [.16, .24, 1.25], [-.16, .24, 1.25], [-.26, .62, .5], [.26, .62, .5], [.14, .46, 1.25], [-.14, .46, 1.25]], flip(SIX)); for (const s of [-1, 1]) { g.color('black').cyl(s * .32, 1.05, -.05, .22, .02, .95, 6); g.color('gold').ball(s * .27, .78, .56, .1, 6); } g.color('gold').cyl(0, .02, 0, .66, .62, .16, 14); }
     g.col = c; },
-  gear(g, who) { const c = g.col, X = .93, Y = .68; // in the right hand
+  gear(g, who) { const c = g.col, X = .93, Y = .68; if (FOLK[who]) { FOLK[who].gear(g, X, Y); g.col = c; return; } // in the right hand
     if (who === 'pip') { g.color('dark').cyl(X, Y - .75, .1, .22, .22, .1, 8).cyl(X, Y - .15, .1, .24, .08, .2, 8); g.color('#ffe27a').cyl(X, Y - .65, .1, .18, .18, .5, 8); g.color('gold').cyl(X, Y + .05, .1, .05, .05, .2, 6); }
     if (who === 'dot') inside(g, [T3(X, Y, .25), RX(Math.PI / 2)], () => { g.color('white').cyl(0, -.55, 0, .17, .17, 1.1, 8); g.color('red').cyl(0, -.1, 0, .19, .19, .2, 8); });
     if (who === 'quill') { g.color('red').box(X, Y - .2, .3, .2, .8, .62); g.color('white').box(X + .04, Y - .15, .34, .14, .7, .6); }
@@ -276,14 +277,13 @@ const wholeKit = () => { const ends = [[0, 0]]; let nv = 0, nl = 0; for (const p
 // n pieces built. Fractions are pieces in flight
 const KITS = []; const ownOrd = t => { for (const m of [t.solid, t.lines]) { const g = m.geometry, n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, k === 'aX' ? g.attributes[k].clone() : g.attributes[k]); m.geometry = n; } };
 const kitThing = (o, opt = {}) => { const t = thing(WHOLE.geo, o, opt); if (opt.own) ownOrd(t); t.own = opt.own; t.built = n => { t.u.uBuild.value = n - .5; }; KITS.push(t); return t; };
-const ORDER = () => Object.keys(SETS), onSet = [];
+const ORDER = () => Object.keys(SETS), onSet = [], beforeSet = [];
 const setParts = id => { const s = SETS[id]; if (!s.made) { s.made = s.bags(); s.count = s.made.reduce((n, b) => n + b.steps.reduce((m, q) => m + q.parts.length, 0), 0); s.steps = s.made.reduce((n, b) => n + b.steps.length, 0); } return s; };
-function useSet(id) { if (!SETS[id]) id = ORDER()[0]; if (SET && SET.id === id) return; SET = setParts(id); FIGS = SET.figs; BAGS = SET.made; KIT = []; STEPS = [];
+function useSet(id) { if (!SETS[id]) id = ORDER()[0]; if (SET && SET.id === id) return; beforeSet.forEach(f => f()); SET = setParts(id); FIGS = SET.figs; BAGS = SET.made; KIT = []; STEPS = [];
   BAGS.forEach((b, bi) => b.steps.forEach((s, si) => { const from = KIT.length;
     s.parts.forEach(([t, a, c, x, y, z, r, g]) => KIT.push({ t, a, c, x, y, z, r: r || 0, g: g || 0, bag: bi, step: STEPS.length, turn: (t === 'flat' && a[0] === a[1]) ? 1 : TURN[t] || 1, key: t + a.join('x') + c, i: KIT.length }));
     STEPS.push({ bag: bi, n: si, of: b.steps.length, say: s.say, from, to: KIT.length }); })); PIECES = KIT.length;
   const old = WHOLE; WHOLE = wholeKit(); for (const t of KITS) { const was = [t.solid.geometry, t.lines.geometry]; t.solid.geometry = WHOLE.geo[0]; t.lines.geometry = WHOLE.geo[1]; if (t.own) { ownOrd(t); was.forEach(g => g.dispose()); } } if (old) old.geo.forEach(g => g.dispose()); onSet.forEach(f => f()); }
-useSet('scorpion');
 
 // many copies of one piece in a single draw: used for everything lying on the mat
 class Batch { constructor(p, n, o) { const L = local(p), P = this.P = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), Q = this.Q = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), S = this.S = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); for (const a of [P, Q, S]) a.setUsage(THREE.DynamicDrawUsage);

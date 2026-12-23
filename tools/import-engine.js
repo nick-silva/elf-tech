@@ -4,7 +4,7 @@
 // does not, this stops and names it, and nothing is written.
 const fs = require('fs'), path = require('path');
 const [from, words] = process.argv.slice(2); if (!from) { console.error('usage: node tools/import-engine.js <engine source folder> [private words file]'); process.exit(1); }
-const out = path.join(__dirname, '..', 'engine'), files = fs.readdirSync(from).filter(f => /^(\d+-.*\.js|page\.html|fonts\.css|land\.txt|three\.min\.js)$/.test(f) && f !== '1-config.js');
+const out = path.join(__dirname, '..', 'engine'), files = fs.readdirSync(from).filter(f => /^(\d+[a-z]?-.*\.js|page\.html|fonts\.css|land\.txt|three\.min\.js)$/.test(f) && f !== '1-config.js');
 const src = Object.fromEntries(files.map(f => [f, fs.readFileSync(path.join(from, f), 'utf8')]));
 const swap = (f, a, b) => { const n = a instanceof RegExp ? (src[f].match(new RegExp(a.source, 'g')) || []).length : src[f].split(a).length - 1; if (n !== 1) throw new Error(`${f}: expected once, found ${n} times: ${String(a).slice(0, 80)}`); src[f] = src[f].replace(a, () => b); };
 
@@ -25,6 +25,9 @@ swap('7-intro.js', 'drawGlobe(0, 0, 1.66 + t * .004, tilt, k)', 'drawGlobe(0, 0,
 swap('7-intro.js', "text(this.lat.toFixed(1) + '°', x,", "const la = Math.abs(this.lat).toFixed(1); text(la + '°', x,");
 swap('7-intro.js', "text('north', x + width(this.lat.toFixed(1) + '°',", "text(this.lat < 0 ? 'south' : 'north', x + width(la + '°',");
 swap('99-main.js', /\/\/ hidden speed read-out for \w+:/, '// hidden speed read-out:');
+
+// our own word for the little people
+for (const f of Object.keys(src).filter(f => /^\d/.test(f))) src[f] = src[f].replace(/minifig(ure)?/gi, 'figure');
 
 // the order the engine's own build puts its files in
 const order = (fs.readFileSync(path.join(from, 'build.js'), 'utf8').match(/\[('\d+-[^\]]*)\]/) || [])[1]; if (!order) throw new Error('build.js: no list of files found');

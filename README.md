@@ -1,7 +1,7 @@
 # Elf Tech
 
 A website from Santa's engineers. A kid opens a link or scans a code, connects to the North Pole, passes a badge check,
-hears from Santa, then builds a big 3D brick set bag by bag. A parent sets it up with a short wizard and can steer the
+hears from Santa, then builds one of three big 3D brick sets bag by bag. A parent sets it up with a short wizard and can steer the
 build from their own page. Our own sets, names and figures.
 
 ![The front door: candy cane letters over a globe with the North Pole on top](docs/door.webp)
@@ -13,6 +13,22 @@ build from their own page. Our own sets, names and figures.
 | ![The setup wizard, choosing what the badge says](docs/setup.webp)<br>**A parent sets it up.** Pick what Santa has noticed, and see it take shape. | ![A red signal climbing the globe](docs/signal.webp)<br>**The kid connects.** The signal climbs from your part of the world to the Pole. |
 | ![Elves at work on the print floor while Santa talks](docs/santa.webp)<br>**Santa says hello,** in the parent's own words. | ![An open box with twelve numbered bags](docs/bags.webp)<br>**The box opens.** Twelve bags, numbered for a reason. |
 | ![A pyramid half built, with loose bricks sorted beside it](docs/build.webp)<br>**They build it,** with a booklet, sorted parts and bricks that click in. | ![The finished pyramid with a golden scorpion](docs/finished.webp)<br>**Then it's theirs to play with:** hats, poses, fireworks, one large scorpion. |
+
+## Three sets on the shelf
+
+![The kit shelf with three boxes](docs/shelf.webp)
+
+| | |
+| --- | --- |
+| ![A tall white and gold tower with a jet on its landing pad](docs/skyguard.webp)<br>**Skyguard Tower.** Five floors of heroes, a jet, and someone moody on the roof. 377 pieces. | ![A dark keep with lava, stairs and an orange dragon](docs/emberkeep.webp)<br>**Emberkeep.** Lava, a hundred bad decisions, and a dragon who only wants a biscuit. 324 pieces. |
+
+The third is the **Pyramid of the Golden Scorpion**, 467 pieces, seen half built above.
+
+![Running through Emberkeep as Fern, with a dragon next to the gate](docs/playmode.webp)
+
+**Then jump in.** In play mode they run around the finished set as one of its little people, hunting for golden cogs.
+
+## The parent's office
 
 ![The parent's office, with two screens playing](docs/office.webp)
 
