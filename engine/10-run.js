@@ -356,7 +356,7 @@ class Place {
   }
   // every triangle's square on the ground and its height. The halves count everywhere they can swing
   each(f) {
-    const G = Array.from({ length: 8 }, M4),
+    const G = Array.from({ length: 16 }, M4),
       v = V3();
     for (const h of this.parts)
       for (const k of h.g ? [0, 0.2, 0.4, 0.6, 0.8, 1] : [0]) {
@@ -384,7 +384,8 @@ class Place {
 }
 const PL = V3(),
   PO = V3(),
-  PD = V3();
+  PD = V3(),
+  PO2 = V3();
 const TRI = new THREE.Triangle(),
   QP = V3(),
   QC = V3(),
@@ -554,7 +555,7 @@ Object.assign(RUN, {
     const m = SET.view.mid;
     this.h = Math.atan2(m[0] - l.x, (SET.view.heart || 0) - l.z);
     if (Math.hypot(l.x, l.z - (SET.view.heart || 0)) < 9) this.h = 0;
-    this.yaw = this.h + Math.PI;
+    this.yaw = this.h + Math.PI + (SET.view.turn || 0);
     this.pit = 0.34;
     this.cd = 3;
     this.dist = 9.5;
@@ -568,7 +569,7 @@ Object.assign(RUN, {
   solid() {
     const w = new World(),
       W2 = [w, new World(), new World()],
-      G = Array.from({ length: 8 }, M4);
+      G = Array.from({ length: 16 }, M4);
     SET.moves(G, { open: 0, cap: 0, wake: 0, hit: 0 });
     if (B.beast) {
       const m = B.beastMat();
@@ -596,7 +597,7 @@ Object.assign(RUN, {
             .makeRotationY((p.r * Math.PI) / 2)
             .setPosition(p.x, p.y, p.z)
         ),
-        (big ? 1 : 0) | (door ? 2 : 0) | (p.t === 'lava' ? 4 : 0)
+        (big ? 1 : 0) | (door ? 2 : 0) | (p.t === 'lava' ? 4 : 0) | (p.t === 'leaves' ? 8 : 0)
       );
       if (door) {
         const o = pieceThing(p, { uLA: 0.55 });
@@ -637,7 +638,7 @@ Object.assign(RUN, {
     this.legsOn();
   },
   halves(k) {
-    const G = (this.HG = this.HG || Array.from({ length: 8 }, M4));
+    const G = (this.HG = this.HG || Array.from({ length: 16 }, M4));
     SET.moves(G, { open: ease(k), cap: 0, wake: 0, hit: 0 });
     return G;
   },
@@ -1221,17 +1222,20 @@ Object.assign(RUN, {
   draw() {
     const p = this.p,
       m = B.mv;
+    const tj = tapped.has('jump'),
+      ta = tapped.has('act');
+    tapped.clear();
     if (this.held && !held.jump) this.held = false;
-    if (held.jump && !this.held) {
-      this.held = true;
+    if (tj || (held.jump && !this.held)) {
+      this.held = !!held.jump;
       this.touch = true;
       this.jump();
     }
-    if (held.act && !this.heldA) {
-      this.heldA = true;
+    if (!held.act) this.heldA = false;
+    if (ta || (held.act && !this.heldA)) {
+      this.heldA = !!held.act;
       this.act();
     }
-    if (!held.act) this.heldA = false;
     for (let t = DT; t > 1e-5; t -= 0.02) this.step(Math.min(t, 0.02));
     const g = SET.gate;
     if (g) {
@@ -1360,7 +1364,12 @@ Object.assign(RUN, {
           break;
         }
       }
-    d = Math.max(0.9, Math.min(far, d));
+    {
+      const s = Math.max(0, d - 2.2),
+        leaf = this.w.ray(PO2.copy(at).addScaledVector(dir, s), dir, d - s + 0.9, 8, false);
+      if (leaf < d - s + 0.85) d = s + leaf - 0.5;
+    }
+    /* no palm leaf across the lens */ d = Math.max(0.9, Math.min(far, d));
     this.cd = d < this.cd ? lerp(this.cd, d, 1 - Math.exp(-DT * 25)) : lerp(this.cd, d, 1 - Math.exp(-DT * 4));
     this.cd = Math.min(this.cd, d + 0.3);
     this.o.visible = this.cd > 2.3;
@@ -1462,9 +1471,9 @@ Object.assign(RUN, {
             : t < 15
               ? `${this.spots.length} gold cogs are loose somewhere around here. I would like them back.`
               : t < 21 && this.lever
-                ? 'The lever with the red knob opens the whole front. I am very proud of the lever.'
+                ? SET.lever.tip || 'The lever with the red knob opens the whole front. I am very proud of the lever.'
                 : t < 27 && this.legs
-                  ? 'The scorpion is tame. Climb on from the side and you can drive it. The front end stings.'
+                  ? SET.beast.tip || 'The scorpion is tame. Climb on from the side and you can drive it. The front end stings.'
                   : '';
     if (tip) {
       const w = Math.min(440, W - 28),

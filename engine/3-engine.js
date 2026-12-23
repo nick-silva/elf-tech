@@ -240,7 +240,7 @@ class Geo {
 
 const VERT_COMMON = `
 attribute vec3 aC; attribute vec4 aA; attribute vec3 aO; attribute vec2 aX;
-uniform float uT,uEx,uBuild; uniform mat4 uG[8];
+uniform float uT,uEx,uBuild; uniform mat4 uG[16];
 varying vec3 vC; varying vec3 vP; varying vec2 vX; varying float vCl; varying float vIn;
 vec3 anim(vec3 p){
   float k=aA.x; vCl=0.;
@@ -282,7 +282,7 @@ uniform float uT,uMode,uAlpha,uClip,uFogN,uFogF,uGlow; uniform vec3 uFog,uTint,u
 varying vec2 vS;
 #endif
 void main(){ float al=abs(uAlpha);
-  if(vIn<.02) discard;
+  if(vIn<.02) discard; if(vC.b>1.2){ vec2 q=mod(floor(gl_FragCoord.xy),2.); if(q.x+q.y>.5) discard; } // glass: one dot in four
   float lim=uClip; if(vCl>0.) lim=vCl;
   if(vP.y>lim) discard;
   vec3 n=normalize(vN), v=normalize(cameraPosition-vP); bool bk=!gl_FrontFacing; if(bk) n=-n;
@@ -352,7 +352,7 @@ function uniforms(o = {}) {
     uL: LIGHT,
     uLine: V3(1, 1, 1),
     uHi: new THREE.Vector2(-1, -1),
-    uG: Array.from({ length: 8 }, () => new THREE.Matrix4()),
+    uG: Array.from({ length: 16 }, () => new THREE.Matrix4()),
     ...o
   };
   const r = {};

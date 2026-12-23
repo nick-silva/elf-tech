@@ -115,7 +115,8 @@ function dot(x, y, r, c = '#fff', a = 1) {
 /* buttons: drawn on the canvas, but each has a real, invisible button on top for taps, Tab and screen readers */
 const BTN = new Map();
 let hover = null;
-const held = {};
+const held = {},
+  tapped = new Set(); // tapped remembers a press that came and went between two frames
 function button(id, label, x, y, w, h, fn, o = {}) {
   let b = BTN.get(id);
   if (!b) {
@@ -139,6 +140,7 @@ function button(id, label, x, y, w, h, fn, o = {}) {
     });
     el.addEventListener('pointerdown', e => {
       held[id] = true;
+      tapped.add(id);
       SND.start();
       try {
         el.setPointerCapture(e.pointerId);

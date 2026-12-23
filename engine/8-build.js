@@ -65,8 +65,8 @@ const WA = ['cocoa', 'tinsel', 'lantern', 'reindeer', 'candle', 'marzipan', 'ici
   WB = ['mitten', 'sprocket', 'sleigh', 'chimney', 'gearbox'];
 const codeFor = (step, id = SET.id) => {
   const n = ORDER().indexOf(id) * 150 + step;
-  return `${WA[(n * 3 + 1) % 7]} ${WB[(n * 2 + 3) % 5]} ${10 + ((n * 37 + 19) % 90)}`;
-};
+  return `${WA[(n * 3 + 1) % 7]} ${WB[(n * 2 + 3 + Math.floor(n / 630)) % 5]} ${10 + ((n * 37 + 19) % 90)}`;
+}; // sets are 150 apart, in shelf order, so a new set always goes last
 const readCode = s => {
   const q = String(s)
     .toLowerCase()
@@ -260,7 +260,13 @@ function boxArt(id, pic) {
     g.beginPath();
     g.arc(330, 250, 150, 0, 7);
     g.fill();
-    g.drawImage(pic, 90, 60, 480, 400);
+    if (pic) g.drawImage(pic, 90, 60, 480, 400);
+    else {
+      g.save();
+      g.translate(330, 250);
+      ICON.flake(90, '#fff');
+      g.restore();
+    }
   } else {
     ring(320, 230, 110, ICE, 4, 0, 6.3, 0.8);
     text('?', 320, 290, 180, { al: 'center', w: 700, c: ICE });
@@ -275,22 +281,18 @@ function boxArt(id, pic) {
   G2 = keep;
   return canvasTex(c);
 }
-const SLOT = [1, 0, 2]; // the first set stands in the middle
 const shelf = (() => {
   const s = new THREE.Scene(),
-    boxes = [];
+    boxes = [],
+    planks = [];
   const g = new Geo();
-  g.color('#1f66cf').box(0, -0.7, 0, 46, 0.7, 9);
-  g.color('#ffffff').box(0, -0.7, 4.5, 46, 0.7, 0.2);
-  const planks = [0, 1, 2].map(() => {
-    const f = thing(g, { uLMix: 0.8, uLA: 0.5, uLine: V3(...hex(ICE)) });
-    s.add(f);
-    return f;
-  });
-  for (let i = 0; i < 3; i++) {
+  g.color('#1f66cf').box(0, -0.7, 0, 80, 0.7, 9);
+  g.color('#ffffff').box(0, -0.7, 4.5, 80, 0.7, 0.2);
+  // one box for every set, and one plank for every row there could be
+  ORDER().forEach((id, i) => {
     const grp = new THREE.Group(),
       b = new Geo();
-    b.color(i === 1 ? '#0a2a70' : '#174a9f').solid(
+    b.color(i % 3 === 0 ? '#0a2a70' : '#174a9f').solid(
       [
         [-4, 0, -1.5],
         [4, 0, -1.5],
@@ -324,10 +326,14 @@ const shelf = (() => {
       grp.add(t);
       return t;
     });
-    grp.position.x = (i - 1) * 11;
     s.add(grp);
     boxes.push(grp);
-  }
+    if (i % 2 === 0) {
+      const f = thing(g, { uLMix: 0.8, uLA: 0.5, uLine: V3(...hex(ICE)) });
+      s.add(f);
+      planks.push(f);
+    }
+  });
   return { s, boxes, planks };
 })();
 function pouch(n, line = '#ffffff') {
@@ -388,29 +394,21 @@ SC.shelf = {
     this.spin = 0;
     this.bags = this.bags || [];
     this.dump();
-    const ids = ORDER();
-    this.ids = [0, 1, 2].map(i => ids[SLOT.indexOf(i)] || null);
-    if (!this.art) {
-      this.art = 1;
-      const back = SET.id;
-      this.ids.forEach((id, i) => {
-        let pic = null;
-        if (id) {
-          useSet(id);
-          const v = SET.view;
-          pic = photo(book.s, 480, 400, () => {
-            book.k.built(PIECES + 5);
-            book.k.u.uMode.value = 0;
-            frame(V3(...v.box), 0.55, v.boxEl || 0.3, v.boxR, [0, 0, 480, 400], 28);
-          });
-          book.k.u.uMode.value = 3;
-        }
-        const m = shelf.boxes[i].art.material;
-        m.map = boxArt(id, pic);
-        m.needsUpdate = true;
-      });
-      useSet(back);
-    }
+    this.ids = ORDER();
+    this.pics = this.pics || {};
+    this.job = null;
+    this.vy = 0;
+    this.goal = null;
+    this.z = 0;
+    this.ids.forEach((id, i) => {
+      if (!this.pics[id]) {
+        this.pics[id] = 'soon';
+        setParts(id);
+        this.paper(i, null);
+      }
+    });
+    this.lay();
+    this.y = clamp(Math.floor(this.ids.indexOf(a.box || SET.id) / this.cols) * this.pitch - this.pitch * 0.6, 0, this.end);
     shelf.boxes.forEach(b => {
       b.visible = true;
       b.flap.forEach(f => {
@@ -422,6 +420,99 @@ SC.shelf = {
     if (this.sel >= 0) this.take(this.sel, true);
     else say('The kit shelf. Pick a box.');
   },
+  paper(i, pic) {
+    const m = shelf.boxes[i].art.material;
+    if (m.map) m.map.dispose();
+    m.map = boxArt(this.ids[i], pic);
+    m.needsUpdate = true;
+  },
+  // rows and columns: two across on a phone, up to six on a laptop. y is how far down the shelf we have rolled
+  lay() {
+    const n = this.ids.length,
+      bx = (this.box = wide ? [0, 108, W, H - 192] : [0, 138, W, H - 210]),
+      one = wide && n < 4;
+    this.pitch = 7.9;
+    this.cols = wide ? Math.min(n, clamp(Math.floor(W / (bx[3] / 16.6) / 9.6), 3, 6)) : 2;
+    this.gap = one ? 11 : wide ? 9.6 : 9.1;
+    this.R = wide ? (one ? 7.4 : 8.3) : 9.4;
+    this.u = Math.min(bx[2], bx[3]) / 2 / this.R;
+    const rows = (this.rows = Math.ceil(n / this.cols)),
+      V = (this.V = bx[3] / this.u),
+      tall = (rows - 1) * this.pitch + 7.7;
+    if (tall <= V) {
+      this.top = 6.35 - tall / 2;
+      this.end = 0;
+    } else {
+      this.top = 6.7 - V / 2;
+      this.end = tall + 0.3 - V;
+    }
+  },
+  home(i) {
+    const r = Math.floor(i / this.cols),
+      last = Math.min(this.cols, this.ids.length - r * this.cols),
+      c = i % this.cols,
+      w = wide && this.rows === 1 ? last : this.cols;
+    return [(c - (w - 1) / 2) * this.gap, -r * this.pitch];
+  },
+  // one row up or down, by button or arrow key
+  roll(d) {
+    this.goal = clamp((this.goal ?? this.y) + d * this.pitch, 0, this.end);
+    this.vy = 0;
+  },
+  tap(x, y) {
+    if (this.st) return;
+    const h = this.at.find(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h);
+    if (h) {
+      SND.start();
+      SND.tap();
+      this.take(h.i);
+    }
+  },
+  // the picture on a box is taken here, a little at a time, boxes in view first. Nothing on the bench changes
+  warm() {
+    if (this.st === 2 || dragging || Math.abs(this.vy) > 3) return;
+    let J = this.job;
+    if (!J) {
+      const want = this.ids
+        .map((id, i) => [
+          this.pics[id] === 'soon' ? (this.st && i === this.sel ? -1 : Math.abs(this.home(i)[1] + 3 - this.top + this.y)) : 1e9,
+          i
+        ])
+        .sort((a, b) => a[0] - b[0])[0];
+      if (!want || want[0] === 1e9) return;
+      const id = this.ids[want[1]];
+      J = this.job = {
+        id,
+        i: want[1],
+        n: 0,
+        kit: setParts(id)
+          .made.flatMap(b => b.steps.flatMap(s => s.parts))
+          .map(([t, a, c, x, y, z, r, g], i) => ({ t, a, c, x, y, z, r: r || 0, g: g || 0, key: t + a.join('x') + c, i }))
+      };
+    }
+    const t0 = Date.now();
+    while (J.n < J.kit.length && Date.now() - t0 < 7) local(J.kit[J.n++]);
+    if (J.n < J.kit.length) return;
+    const keep = [SET, KIT];
+    SET = SETS[J.id];
+    KIT = J.kit;
+    const w = wholeKit(),
+      v = SET.view;
+    [SET, KIT] = keep;
+    const o = thing(w.geo, { uLA: 0.5 }),
+      s = new THREE.Scene();
+    o.scale.setScalar(v.ks);
+    s.add(o);
+    const pic = photo(s, 480, 400, () => frame(V3(...v.box), 0.55, v.boxEl || 0.3, v.boxR, [0, 0, 480, 400], 28));
+    o.free();
+    this.paper(J.i, pic);
+    this.pics[J.id] = 'done';
+    this.job = null;
+    const use = new Set(KIT.map(p => p.key));
+    J.kit.forEach(p => {
+      if (!use.has(p.key)) delete LOCAL[p.key];
+    });
+  },
   leave() {
     this.dump();
   },
@@ -432,8 +523,13 @@ SC.shelf = {
     });
     this.bags = [];
   },
-  drag(dx) {
-    this.spin += dx * 0.01;
+  drag(dx, dy = 0) {
+    if (this.st) this.spin += dx * 0.01;
+    else {
+      this.y -= dy / this.u;
+      this.vy = lerp(this.vy, -dy / this.u / Math.max(DT, 0.008), 0.5);
+      this.goal = null;
+    }
   },
   has() {
     const s = ME.sets[this.ids[this.sel]];
@@ -476,28 +572,44 @@ SC.shelf = {
   },
   key(k) {
     if (k === 'Escape' && this.st === 1) this.back();
+    else if (!this.st && /^Arrow(Up|Down)$/.test(k)) this.roll(k === 'ArrowUp' ? -1 : 1);
   },
   draw() {
+    SC.shelf.warm();
     sky('#0a2a70', '#1450b8', 0, 0.4);
+    this.lay();
     const t = NOW - this.t,
       sel = Math.max(0, this.sel),
       B = shelf.boxes[sel];
-    this.z = this.z == null ? 0 : this.z;
     this.z = lerp(this.z, this.st ? 1 : 0, this.st === 2 ? 1 : 1 - Math.exp(-DT * 6));
     const z = this.z;
     if (Math.abs(this.spin) > 0 && !dragging) this.spin *= Math.exp(-DT * 2.5);
+    if (this.goal != null) {
+      this.y = lerp(this.y, this.goal, 1 - Math.exp(-DT * 10));
+      if (Math.abs(this.y - this.goal) < 0.02) this.goal = null;
+    } else if (!dragging) {
+      this.y += this.vy * DT;
+      this.vy *= Math.exp(-DT * 3.5);
+      const to = clamp(this.y, 0, this.end);
+      if (to !== this.y) {
+        this.vy = 0;
+        this.y = lerp(this.y, to, 1 - Math.exp(-DT * 12));
+      }
+    }
+    this.y = clamp(this.y, -2.5, this.end + 2.5);
+    const mid = this.top - this.y;
     shelf.boxes.forEach((b, i) => {
-      const home = wide ? [(i - 1) * 11, 0] : [0, (1 - i) * 7.9],
-        off = i === sel ? 0 : z * 20 * (i < sel ? -1 : 1),
-        k = i === sel ? 1 - z : 1;
-      b.visible = i === sel || z < 0.97;
-      b.position.set(home[0] * k + off, home[1] * k + (i === sel ? z * (Math.sin(NOW * 1.3) * 0.12 + 0.15) : 0), 0);
-      b.rotation.y =
-        i === sel ? (z > 0.02 ? this.spin : 0) + Math.sin(NOW * 0.7) * lerp(0.04, 0.12, z) : Math.sin(NOW * 0.7 + i) * 0.04;
+      const me = i === sel,
+        home = this.home(i),
+        k = me ? 1 - z : 1,
+        off = me ? 0 : z * 40 * (home[0] < this.home(sel)[0] || (home[0] === this.home(sel)[0] && i < sel) ? -1 : 1);
+      b.visible = (me && z > 0.02) || (z < 0.97 && Math.abs(home[1] + 3 - mid) < this.V / 2 + 5);
+      b.position.set(home[0] * k + off, home[1] * k + (me ? z * (Math.sin(NOW * 1.3) * 0.12 + 0.15) : 0), 0);
+      b.rotation.y = me ? (z > 0.02 ? this.spin : 0) + Math.sin(NOW * 0.7) * lerp(0.04, 0.12, z) : Math.sin(NOW * 0.7 + i) * 0.04;
     });
     shelf.planks.forEach((q, i) => {
-      q.position.y = (i - 1) * 7.9;
-      q.visible = i === 1 || (!wide && z < 0.97);
+      q.position.y = -i * this.pitch * (1 - z);
+      q.visible = i ? i < this.rows && z < 0.3 : true;
     });
     const o = this.st === 2 ? ease(t / 0.5) : 0;
     B.flap[0].rotation.x = -o * 2.3;
@@ -526,14 +638,84 @@ SC.shelf = {
       }
     });
     frame(
-      V3(0, this.st === 2 ? lerp(3, 2.6, o) : 3, this.st === 2 ? 3.4 * o : 0),
+      V3(0, this.st === 2 ? lerp(3, 2.6, o) : lerp(this.top - this.y, 3, z), this.st === 2 ? 3.4 * o : 0),
       z * 0.12,
       this.st === 2 ? lerp(0.12, 0.5, o) : 0.1,
-      this.st === 2 ? lerp(5.6, wide ? 8.4 : 7.4, ease(t / 1.2)) : lerp(wide ? 7.4 : 8.9, 5.6, z),
-      wide ? [0, 90, W, H - 200] : [0, this.st ? 130 : 142, W, H - (this.st ? 340 : 190)],
+      this.st === 2 ? lerp(5.6, wide ? 8.4 : 7.4, ease(t / 1.2)) : lerp(this.R, 5.6, z),
+      wide
+        ? [0, lerp(this.box[1], 90, z), W, lerp(this.box[3], H - 200, z)]
+        : [0, lerp(this.box[1], 130, z), W, lerp(this.box[3], H - 340, z)],
       30
     );
     R3.render(shelf.s, cam);
+  },
+  // names over the boxes, and a real button behind each one for the keyboard. Fingers go to the shelf itself, so a push scrolls it
+  labels() {
+    const [, by, , bh] = this.box,
+      foot = by + bh;
+    this.at = [];
+    shelf.boxes.forEach((b, i) => {
+      if (!b.visible) return;
+      const S = SETS[this.ids[i]],
+        v = ME.sets[S.id],
+        a = project(b.position.x - 4, b.position.y + 6, 1.5),
+        c = project(b.position.x + 4, b.position.y, 1.5),
+        x = a[0],
+        w = c[0] - x,
+        y = a[1],
+        h = c[1] - y,
+        top = Math.max(y, by - 6),
+        end = Math.min(c[1], foot + 6);
+      if (end - top < 24) return;
+      const bar = Math.max(24, h * 0.19);
+      rect(x, c[1] - bar, w, bar, RED);
+      text(S.name, x + w / 2, c[1] - bar / 2 + 6, 18, { al: 'center', w: 700, max: w - 8 });
+      if (v && (v.step > 0 || v.done)) {
+        const k = v.done ? 1 : v.step / setParts(S.id).steps;
+        rect(x, c[1] - bar - 8, w, 8, NAVY);
+        rect(x + 1, c[1] - bar - 7, (w - 2) * k, 6, v.done ? GOLD : '#fff');
+      }
+      this.at.push({ i, x, y: top, w, h: end - top });
+      button('box' + i, S.name, x, top, w, end - top, () => this.take(i), { draw: false, quiet: true });
+      BTN.get('box' + i).el.style.pointerEvents = 'none';
+    });
+    G2.fillStyle = '#0a2a70';
+    G2.fillRect(0, 0, W, by - 12);
+    G2.fillStyle = grad(0, by - 12, 0, by + 2, '#0a2a70', 1, 0);
+    G2.fillRect(0, by - 12, W, 14);
+    if (!this.end) return;
+    G2.fillStyle = grad(0, foot - 14, 0, foot + 6, '#1450b8', 0, 1);
+    G2.fillRect(0, foot - 14, W, 20);
+    G2.fillStyle = '#1450b8';
+    G2.fillRect(0, foot + 6, W, H - foot);
+    const s = clamp(this.y / this.end),
+      w = Math.min(360, W - PAD() * 2),
+      x = (W - w) / 2,
+      up = s > 0.97,
+      bh2 = (bh * bh) / (bh + this.end * this.u);
+    rect(W - 7, by, 3, bh, ICE, 0.2);
+    rect(W - 7, by + (bh - bh2) * s, 3, bh2, '#fff', 0.8);
+    button(
+      'more',
+      up ? 'Back to the top' : 'More boxes',
+      x,
+      H - 60,
+      w,
+      48,
+      () => {
+        if (up) {
+          this.goal = 0;
+          this.vy = 0;
+        } else this.roll(Math.max(1, Math.floor(this.V / this.pitch) - 1));
+      },
+      { size: 20 }
+    );
+  },
+  pinch(k) {
+    if (!this.st && pts.size < 2) {
+      this.goal = null;
+      this.y = clamp(this.y + Math.log(k) * 14, 0, this.end);
+    }
   },
   hud() {
     const p = PAD(),
@@ -543,6 +725,7 @@ SC.shelf = {
       id = this.ids[this.sel],
       S = id && setParts(id),
       s = this.st && this.has();
+    if (!this.st) this.labels();
     text(this.st === 2 ? NUM(BAGS.length) + ' bags' : this.st ? S.name : 'Kit shelf', p, 62, wide ? 48 : 40, {
       w: 700,
       max: W - p * 2 - 60
@@ -559,27 +742,10 @@ SC.shelf = {
           : NOW - (this.msg || -9) < 3.5
             ? 'That one is still on the drawing board.'
             : ORDER().length > 1
-              ? 'Pick a box. Any box. You can swap whenever you like, and nothing gets lost.'
+              ? 'Pick any box. You can swap whenever you like, and nothing gets lost.'
               : 'Pick the box with your pyramid on it.';
     wrap(line, W - p * 2 - 60, 20).forEach((l, i) => text(l, p, 92 + i * 24, 20, { c: ICE }));
     say(line);
-    if (this.st === 0)
-      shelf.boxes.forEach((b, i) => {
-        const a = project(b.position.x - 4, b.position.y + 6, 1.5),
-          c = project(b.position.x + 4, b.position.y, 1.5),
-          S = SETS[this.ids[i]],
-          v = S && ME.sets[S.id];
-        button('box' + i, S ? S.name : 'A box on the drawing board', a[0], a[1], c[0] - a[0], c[1] - a[1], () => this.take(i), {
-          draw: false,
-          quiet: true
-        });
-        if (v && (v.step > 0 || v.done)) {
-          const k = v.done ? 1 : v.step / setParts(S.id).steps,
-            bw = c[0] - a[0];
-          rect(a[0], c[1] - 9, bw, 9, NAVY);
-          rect(a[0] + 1, c[1] - 8, (bw - 2) * k, 7, v.done ? GOLD : '#fff');
-        }
-      });
     if (this.st === 2)
       this.bags.forEach((b, i) => {
         if (t > 1.3 + i * 0.15) {

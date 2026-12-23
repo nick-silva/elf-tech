@@ -93,6 +93,8 @@ const SND = (() => {
   };
   const N = n => 440 * Math.pow(2, (n - 69) / 12);
   return {
+    tone,
+    noise: hiss,
     start() {
       if (ac) {
         ac.resume && ac.resume();

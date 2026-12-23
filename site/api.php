@@ -316,7 +316,7 @@ switch ($_GET['do'] ?? '') {
                 if (!$v['order'] && ($at = place($in))) {
                     $v = array_merge($v, $at);
                     $f['progress'][$v['player']][$at['set']] = $at;
-                    $f['progress'][$v['player']] = array_slice($f['progress'][$v['player']], -12, null, true);
+                    $f['progress'][$v['player']] = array_slice($f['progress'][$v['player']], -24, null, true);
                 }
                 $f['devices'][$d] = $v;
                 if (count($f['devices']) > MAX_DEVICES) {
