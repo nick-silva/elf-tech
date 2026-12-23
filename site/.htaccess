@@ -8,6 +8,35 @@ RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 RewriteRule ^data(/|$) - [F,L]
 RewriteRule (^|/)\.(?!htaccess$) - [F,L]
+
+# Scripts and styles are asked for with ?v= and a mark of what is in them, and build.js puts a compressed copy with the same mark
+# beside each one. When that copy is there, a browser may keep the file for good. It is also sent in place of the big one,
+# because ordinary web hosting often can't compress by itself.
+<IfModule mod_mime.c>
+<IfModule mod_headers.c>
+RewriteCond %{QUERY_STRING} ^v=([0-9a-f]{10})$
+RewriteCond %{REQUEST_FILENAME}.%1.gz -f
+RewriteRule \.(js|css)$ - [E=KEEP:1]
+RewriteCond %{HTTP:Accept-Encoding} \bgzip\b
+RewriteCond %{QUERY_STRING} ^v=([0-9a-f]{10})$
+RewriteCond %{REQUEST_FILENAME}.%1.gz -f
+RewriteRule \.(js|css)$ %{REQUEST_URI}.%1.gz [L]
+RewriteCond %{QUERY_STRING} ^v=[0-9a-f]{10}$
+RewriteRule \.(js|css)\.[0-9a-f]{10}\.gz$ - [E=KEEP:1]
+</IfModule>
+</IfModule>
+</IfModule>
+<IfModule mod_mime.c>
+<FilesMatch "\.(js|css)\.[0-9a-f]{10}\.gz$">
+RemoveType .gz
+AddEncoding gzip .gz
+</FilesMatch>
+<FilesMatch "\.js\.[0-9a-f]{10}\.gz$">
+ForceType text/javascript
+</FilesMatch>
+<FilesMatch "\.css\.[0-9a-f]{10}\.gz$">
+ForceType text/css
+</FilesMatch>
 </IfModule>
 <IfModule mod_headers.c>
 Header always set X-Content-Type-Options "nosniff"
@@ -15,4 +44,8 @@ Header always set Referrer-Policy "no-referrer"
 Header always set X-Robots-Tag "noindex, nofollow"
 Header always set X-Frame-Options "DENY"
 Header set Cache-Control "no-cache"
+Header set Cache-Control "public, max-age=31536000, immutable" env=KEEP
+<FilesMatch "\.(js|css)(\.[0-9a-f]{10}\.gz)?$">
+Header merge Vary "Accept-Encoding"
+</FilesMatch>
 </IfModule>

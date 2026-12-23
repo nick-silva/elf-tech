@@ -15,7 +15,7 @@ const CONFIG = {
   // The signal climbs from the family's part of the world to the Pole in four hops.
   stops: [0, .232, .459, .703, 1].map((k, i) => [FAMILY.start[0] + (90 - FAMILY.start[0]) * k, FAMILY.start[1] + [0, 5, 12, 21, 27][i]]),
   turn: (-117 - FAMILY.start[1]) * Math.PI / 180,   // turns the globe so that the start is in view
-  server: { on: true, every: 9000, call: (what, opts) => FAMILY.call(what, opts, DATA.who), path: 'ask', hello: 'hello', type: 'application/json', limit: 400,
+  server: { on: true, every: 15000, call: (what, opts) => FAMILY.call(what, opts, DATA.who), path: 'ask', hello: 'hello', type: 'application/json', limit: 400,
     body: a => a.note ? `${a.set}. ${a.note}` : a.set, ok: reply => reply.ok === true },
 };
 // Recordings of real bricks can replace the made-up sounds: put the files in play/ and name them here,

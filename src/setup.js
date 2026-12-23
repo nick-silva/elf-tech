@@ -43,10 +43,14 @@ async function send(to) {
 $('again').onsubmit = e => { e.preventDefault(); send($('email2').value.trim()); };
 
 // ---- the first page ----
+const sorry = why => { const half = forms.length > 0; forms.length = 0; $('sorry-head').textContent = why === 'full' ? 'Sorry, every workshop has been given out' : 'Sorry, setup is closed right now';
+  $('sorry-text').textContent = why === 'full' ? 'Elf Tech is a small site for family and friends, and it turned out more popular than the elves expected. There is no room to set up another child for now.' : 'Elf Tech is a small site for family and friends, and nobody can set up another child at the moment. Whoever sent you here can tell you more.'; show('sorry', half); };
+const noRoom = a => a.code === 507 || a.code === 403 && a.why === 'closed';
 async function letIn() { if (busy) return null; busy = true; $('code-bad').textContent = ''; const code = byLink ? invite : $('code').value.trim(); if (!code) { busy = false; $('code-bad').textContent = 'Type the invite code first.'; $('code').focus(); return null; }
   const a = await ELF.call('open', { invite: code }); busy = false; if (a.ok) { invite = code; canMail = a.mail === true; return code; }
+  if (noRoom(a)) { sorry(a.code === 507 ? 'full' : 'closed'); return null; }
   if (a.code === 403 && byLink) { byLink = false; $('code-box').hidden = $('pass').hidden = false; }
-  $('code-bad').textContent = a.code === 403 ? (a.why === 'closed' ? 'Setup is closed at the moment. Ask the person who told you about this.' : 'That invite doesn’t work. Ask the person who sent it for a new one.') : whyNot(a); return null; }
+  $('code-bad').textContent = a.code === 403 ? 'That invite doesn’t work. Ask the person who sent it for a new one.' : whyNot(a); return null; }
 $('open-form').onsubmit = async e => { e.preventDefault(); if (await letIn()) forms.length ? drawStep() : add(); };
 $('pass').onclick = async () => { const code = await letIn(); if (!code) return; const u = ELF.link('setup', encodeURIComponent(code)); $('pass-link').replaceChildren(el('p', { className: 'addr', textContent: u }), copyButton(u)); $('pass-box').hidden = false; };
 try { invite = decodeURIComponent(location.hash.slice(1)).trim(); } catch (e) {} byLink = !!invite; $('code-box').hidden = $('pass').hidden = byLink; addEventListener('hashchange', () => { if (!forms.length) location.reload(); });
@@ -58,8 +62,9 @@ $('make-form').onsubmit = async e => { e.preventDefault(); const i = forms.findI
   const to = canMail ? $('email').value.trim() : ''; if (to && !/^[^\s@,;:<>"()]+@[^\s@,;:<>"()]+\.[^\s@,;:<>"().]+$/.test(to)) { $('make-bad').textContent = 'That email address doesn’t look right. Check it, or empty the box.'; $('email').focus(); return; }
   busy = true; $('make').disabled = true; $('make-bad').textContent = '';
   const a = await ELF.call('create', { invite, start: regionOf(region), kids: forms.map(f => f.value()) }); busy = false; $('make').disabled = false;
+  if (noRoom(a)) return sorry(a.code === 507 ? 'full' : 'closed');
   if (!a.ok) { $('make-bad').textContent = a.code === 422 ? 'Some of the words can’t be used. Take out links and symbols, then try again.' : whyNot(a); return; }
   links(a); if (to) send(to); else if (canMail) { $('mail-word').textContent = 'Nothing was emailed. Copy the links below, or have them sent to you.'; $('again').hidden = false; $('again-go').textContent = 'Send the links'; } };
 addEventListener('beforeunload', e => { if (forms.length && !made) e.preventDefault(); });
-show('open');
+show('open'); ELF.call('room', {}).then(a => { if (a.ok && a.room === false && !made) sorry(a.why); });
 }

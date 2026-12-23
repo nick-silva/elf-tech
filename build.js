@@ -19,9 +19,12 @@ put('play/index.html', page);
 for (const p of ['setup', 'office']) { put(`${p}/index.html`, read('src', p + '.html').replace('@@CSP@@', csp)); put(`${p}/${p}.js`, read('src', p + '.js')); }
 put('fonts.css', read('engine', 'fonts.css')); put('family.css', read('src', 'family.css')); put('kid-form.js', read('src', 'kid-form.js')); put('qrcode.js', read('src', 'vendor', 'qrcode.js')); put('icon.svg', read('src', 'icon.svg')); put('set.webp', fs.readFileSync(at('src', 'set.webp')));
 if (preview) { put('api.js', read('preview', 'api.js')); put('index.html', read('preview', 'index.html')); put('server.js', read('preview', 'server.js')); }
-else { put('api.js', read('src', 'api.js')); put('index.html', '<!DOCTYPE html><meta charset="utf-8"><title>Elf Tech</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=setup/"><a href="setup/">Set up Elf Tech</a>\n'); for (const f of ['api.php', 'store.php', 'mail.php', '.htaccess', 'config.sample.php']) put(f, read('site', f)); }
-// a mark on every script and style address that changes with the content, so an update never mixes old files with new ones
-const mark = require('crypto').createHash('sha256'), pages = []; const walk = d => { for (const e of fs.readdirSync(at(out, d), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.(html|js|css)$/.test(f)) { mark.update(fs.readFileSync(at(out, f))); if (/\.html$|play\.js$/.test(f)) pages.push(f); } } };
-walk('.'); const v = '?v=' + mark.digest('hex').slice(0, 10);
-if (!preview) for (const f of pages) fs.writeFileSync(at(out, f), fs.readFileSync(at(out, f), 'utf8').replace(/((?:src|href)="[^":]+\.(?:js|css)|load\('[^']+\.js)(?=["'])/g, (m, a) => a + v));
+else { put('count/index.html', read('src', 'count.html').replace('@@CSP@@', csp)); put('count/count.js', read('src', 'count.js')); put('api.js', read('src', 'api.js')); put('index.html', '<!DOCTYPE html><meta charset="utf-8"><title>Elf Tech</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=setup/"><a href="setup/">Set up Elf Tech</a>\n'); for (const f of ['api.php', 'store.php', 'mail.php', '.htaccess', 'config.sample.php']) put(f, read('site', f)); }
+// Every script and style address gets a mark of what is in the file, so browsers can keep it for good and an update never mixes old
+// with new. A compressed copy with the same mark goes beside it (see .htaccess).
+if (!preview) {
+  const zlib = require('zlib'), crypto = require('crypto'), hash = f => crypto.createHash('sha256').update(fs.readFileSync(at(out, f))).digest('hex').slice(0, 10);
+  const stamp = f => put(f, fs.readFileSync(at(out, f), 'utf8').replace(/((?:src|href)="|load\(')([^":']+\.(?:js|css))(?=["'])/g, (m, a, to) => { const file = path.join(path.dirname(f), to), v = hash(file), t = fs.readFileSync(at(out, file)); put(`${file}.${v}.gz`, zlib.gzipSync(t, { level: 9 })); return `${a}${to}?v=${v}`; }));
+  for (const f of ['play/play.js', 'play/index.html', 'setup/index.html', 'office/index.html', 'count/index.html']) stamp(f);      // play.js first, because its own mark depends on the marks in it
+}
 console.log(out, 'is ready');

@@ -2,7 +2,7 @@
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'elf-')), port = 8123, base = `http://127.0.0.1:${port}/`;
 fs.cpSync(path.join(__dirname, '..', 'dist'), dir, { recursive: true }); fs.writeFileSync(dir + '/config.php', "<?php return ['invite' => 'Cocoa Test 9', 'keep_days' => 180, 'max_families' => 4];");
-const php = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', dir], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '8' } }); process.on('exit', () => php.kill());
+const php = spawn('php', ['-d', 'opcache.enable=0', '-S', `127.0.0.1:${port}`, '-t', dir], { stdio: 'ignore', env: { ...process.env, PHP_CLI_SERVER_WORKERS: '8' } }); process.on('exit', () => php.kill());
 const call = async (what, body, h = {}) => { const r = await fetch(base + 'api.php?do=' + what, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: typeof body === 'string' ? body : JSON.stringify(body) }); const t = await r.text(); return { code: r.status, ...JSON.parse(t || '{}') }; };
 const kid = (name, more) => ({ name, badge: [['Curiosity', 'off the chart']], late: false, santa: ['Hello there.'], ending: 'Well done.', ...more }), invite = 'cocoa test 9', start = [38, -118];
 const calm = () => fs.rmSync(dir + '/data/slow', { recursive: true, force: true }) || fs.mkdirSync(dir + '/data/slow');

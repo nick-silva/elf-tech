@@ -51,7 +51,7 @@ Go to http://localhost:8080 and type your invite word, or open http://localhost:
 To look at everything without PHP, run `node build.js preview`, then `npx http-server preview-dist` or any other
 static server. It has a pretend server inside, which never sends any mail.
 
-Check the server rules with `node build.js`, then `node test/api.js` and `node test/mail.js`. The mail test uses a pretend mail server on
+Check the server rules with `node build.js`, then `node test/api.js`, `node test/limits.js` and `node test/mail.js`. The mail test uses a pretend mail server on
 your own computer, so nothing is sent.
 
 Then run `node test/office.js`. It opens the grown-up's page in a real Chrome (Node 22 or newer) and makes the server slow, silent or
@@ -69,6 +69,26 @@ stops old links. Families that are already set up keep working.
 At the end, the wizard shows the links and emails them, when mail is set up in `config.php`: a play link for each child, and a
 separate link for the grown-up.
 
+## Limits
+
+A link gets passed around, so `config.php` holds limits. Without these lines, the numbers here apply:
+
+```php
+    'max_setups' => 100,       // how many families can ever be set up. Deleted ones count too
+    'setups_open' => true,     // false closes setup at once
+    'opens_per_family' => 500, // how often one family can open the workshop in a day
+    'opens_per_day' => 6000,   // the same for all families together
+    'owner' => '',             // a long random code of your own, 16 characters or more, for the page with the counts
+```
+
+- When every setup is used, or setup is closed, the wizard says sorry before it asks anything. Families that are set up carry on.
+- Past a daily limit, a child sees "The workshop is resting" and is asked to come back tomorrow. A workshop that is already open keeps
+  going, and the grown-up's page always works. The day starts at midnight UTC.
+- With `owner` filled in, `https://your-site.example/elf-tech/count/#the-owner-code` shows how many setups and openings there were.
+  It names no family. The same numbers are in `data/setups.php` and `data/days.php` on the server.
+- These limits don't stop anyone from loading the pages themselves, which the web server hands out without asking PHP. A first visit
+  to the workshop is about 350 KB, and browsers keep the big files until they change.
+
 ## What is where
 
 | Folder | What it holds |
@@ -78,6 +98,7 @@ separate link for the grown-up.
 | `src/play.js` | Reads the play link, fetches that kid's setup, starts the engine |
 | `src/setup.*` | The wizard |
 | `src/office.*` | The grown-up's page for one family |
+| `src/count.*` | The owner's page with the counts |
 | `src/kid-form.js` | The form for one kid, shared by those two, with the badge lines and Santa's suggested words |
 | `site/api.php`, `site/store.php` | The server: PHP, no database |
 | `site/mail.php` | The one mail it sends |
@@ -118,7 +139,8 @@ site. It writes `config.php` the first time and never touches it again, so chang
 **By hand.** Run `node build.js`, copy `site/config.sample.php` to `dist/config.php`, set the invite code, and upload what is in
 `dist/`, including `.htaccess`. Check that `data/secret.php` in that folder shows an error or an empty page.
 
-**To update a site that is already up,** run `node build.js` and upload what is in `dist/` over the old files. Leave `config.php` and
+**To update a site that is already up,** run `node build.js` and upload what is in `dist/` over the old files, with the
+`.html` files last, so nobody gets a new page before the files it asks for. Leave `config.php` and
 `data/` on the server as they are. An older `config.php` keeps working, and nothing is emailed until it has `site` and `mail`.
 
 ## Turn on the mail

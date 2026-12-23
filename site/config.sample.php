@@ -3,7 +3,13 @@
 return [
     'invite' => '',            // the code that lets someone set up a family. Empty means nobody can
     'keep_days' => 180,        // a family that nobody has opened for this many days is deleted
-    'max_families' => 200,
+
+    // Limits, so that a link that gets passed around can't run away. Families that are already set up are never affected by the first two.
+    'max_setups' => 100,       // how many families can ever be set up. Deleted ones count too. Raise it to let more in
+    'setups_open' => true,     // false closes setup at once
+    'opens_per_family' => 500, // how often one family can open the workshop in a day. After that, a kind message says to come back tomorrow
+    'opens_per_day' => 6000,   // the same for all families together. The day starts at midnight UTC
+    'owner' => '',             // a long random code of your own, 16 characters or more. It opens the page with the counts: count/#the-code
 
     // To email the links after setup, fill in both of these. Without them everything else works, and nothing is emailed.
     'site' => '',              // this folder's own address, such as 'https://your-site.example/elf-tech'. Links in the mail start with it

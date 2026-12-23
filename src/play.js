@@ -8,6 +8,7 @@
   if (!key) return tell('This door needs a key', 'Open the play link or scan the code that came with your setup. The address on its own is not enough.');
   let a = await ELF.call('family', { key });
   if (a.ok) keep(a); else if (a.code === 404) { try { const id = key.split('.')[0]; localStorage.removeItem('elf-tech-' + id); } catch (e) {} keep(null); return tell('This link has been retired', 'Ask whoever set up your workshop for the new one.'); }
+  else if (a.code === 429 && a.why === 'rest') return tell('The workshop is resting', 'So many builders came by today that the printers need to cool down. Your build is safe. Come back tomorrow and carry on where you left off.');
   else if (a.code === 429) return tell('The line is busy', 'Wait ten minutes, then try again.', true);
   else if (!(a = kept())) return tell('The North Pole is not answering', 'Check the internet connection, then try again.', true);
 

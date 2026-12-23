@@ -15,6 +15,7 @@ const PRETEND = (() => {
   const office = (id, f) => ({ ok: true, kids: plain(f.kids), links: Object.fromEntries(Object.entries(f.kids).map(([k, v]) => [k, `${id}.${k}.${v.link}`])), start: f.start, progress: f.progress, asks: f.asks.slice().reverse(), keep: 180,
     devices: Object.entries(f.devices).map(([device, { seen, ...v }]) => ({ device, ago: Math.round((Date.now() - seen) / 1000), ...v })).sort((a, b) => a.ago - b.ago) });
   const calls = {
+    room() { return { ok: true, room: true, why: '' }; },
     open(b) { if (String(b.invite).trim().toLowerCase() !== INVITE) no(403, 'invite'); return { ok: true, mail: true }; },
     mail(b) { byOffice(b.key); if (!/^[^\s@,;:<>"]+@[^\s@,;:<>"]+\.[^\s@,;:<>"]+$/.test(String(b.to).trim())) no(422, 'address'); return { ok: true, pretend: true }; },
     create(b) { calls.open(b); if (!Array.isArray(b.kids) || !b.kids.length || b.kids.length > MAX) no(422, 'kids'); const id = word(12), s = word(26), kids = {}; b.kids.forEach((k, i) => { kids['k' + (i + 1)] = kid(k); }); const f = db[id] = { office: s, start: b.start, kids, made: b.kids.length, order: 0, devices: {}, progress: {}, asks: [] }; return { ...office(id, f), office: `${id}.${s}` }; },

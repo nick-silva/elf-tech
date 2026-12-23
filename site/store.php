@@ -49,10 +49,13 @@ final class Store {
         if ($t !== false && $t < time() - $this->keepDays * 86400) { $this->delete($id); return null; }
         return $this->load($file);
     }
-    public function create(array $f, int $max): ?string {
-        return $this->locked('create', function () use ($f, $max) {
-            if (count(glob("$this->dir/families/*.php") ?: []) >= $max) { $this->sweep(); if (count(glob("$this->dir/families/*.php") ?: []) >= $max) return null; }
+    /** Null when every setup has been given out, or when there are $max families here at once. */
+    public function create(array $f, int $max, int $setups): ?string {
+        return $this->locked('create', function () use ($f, $max, $setups) {
+            $made = $this->made(); if ($made >= $setups) return null;
+            if ($this->families() >= $max) { $this->sweep(); if ($this->families() >= $max) return null; }
             do $id = self::word(12); while (is_file($this->file($id)));
+            $this->write("$this->dir/setups.php", ['made' => $made + 1]);     // counted first, so a failure can only make the limit stricter
             $this->write($this->file($id), $f); return $id;
         });
     }
@@ -61,6 +64,26 @@ final class Store {
         return $this->locked($id, function () use ($id, $do) { $f = $this->load($this->file($id)); if ($f === null) return null; $r = $do($f); $this->write($this->file($id), $f); return $r; });
     }
     public function delete(string $id): void { $this->locked($id, fn() => @unlink($this->file($id))); }
+
+    public function families(): int { return count(glob("$this->dir/families/*.php") ?: []); }
+    /** How many setups were ever made. A deleted one still counts. A site from before this count starts with the families it has. */
+    public function made(): int { return max((int) (($this->load("$this->dir/setups.php") ?? [])['made'] ?? 0), $this->families()); }
+
+    /** Counts one opening of the workshop. False when this family, or the whole site, has had its share for the day (UTC). */
+    public function opening(string $id, int $perFamily, int $all): bool {
+        try {
+            return $this->locked('days', function () use ($id, $perFamily, $all) {
+                $file = "$this->dir/days.php"; $v = $this->load($file) ?? []; $day = gmdate('Y-m-d');
+                if (($v['day'] ?? '') !== $day) $v = ['day' => $day, 'families' => [], 'days' => $v['days'] ?? []];
+                $n = $v['families'][$id] ?? 0; [$sum, $away] = $v['days'][$day] ?? [0, 0]; $in = $n < $perFamily && $sum < $all;
+                if ($in) $v['families'][$id] = $n + 1;
+                $v['days'][$day] = [$sum + ($in ? 1 : 0), $away + ($in ? 0 : 1)]; ksort($v['days']); $v['days'] = array_slice($v['days'], -30, null, true);
+                $this->write($file, $v); return $in;
+            });
+        } catch (Throwable $e) { error_log('elf-tech count: ' . $e->getMessage()); return true; }       // a counter that can't be saved never keeps a child out
+    }
+    /** For the owner's page: openings and turned-away visits by day, and the most that one family opened it today. No names, no families. */
+    public function days(): array { $v = $this->load("$this->dir/days.php") ?? []; $now = ($v['day'] ?? '') === gmdate('Y-m-d'); return ['busiest' => $now && ($v['families'] ?? []) ? max($v['families']) : 0, 'days' => $v['days'] ?? []]; }
 
     /** Families nobody has opened for a long time go by themselves. So do old counters. */
     private function sweep(): void {

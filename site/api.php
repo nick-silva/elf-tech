@@ -44,6 +44,7 @@ if (!is_array($in)) no(400, 'not json');
 $config = is_file(__DIR__ . '/config.php') ? require __DIR__ . '/config.php' : [];
 if (!is_array($config)) $config = [];
 $mail = new Mail($config);      // not ready when config.php has no mail settings. Then the wizard doesn't offer to send anything
+$most = fn(string $name, int $usual): int => max(0, (int) ($config[$name] ?? $usual));       // a limit from config.php. An older one without it gets the usual number
 $store = new Store($config['data'] ?? __DIR__ . '/data', max(1, (int) ($config['keep_days'] ?? 180)));
 
 // ---- tidy input ---------------------------------------------------------------------------------------------------
@@ -116,12 +117,17 @@ function office(Store $s, string $id, array $f): array {
 // ---- calls --------------------------------------------------------------------------------------------------------
 switch ($_GET['do'] ?? '') {
 
+case 'room':        // the wizard asks whether anyone can still set up, before showing a single question
+    $why = !($config['setups_open'] ?? true) || trim((string) ($config['invite'] ?? '')) === '' ? 'closed' : ($store->made() >= $most('max_setups', 100) || $store->families() >= $most('max_families', 200) ? 'full' : '');
+    answer(['ok' => true, 'room' => $why === '', 'why' => $why]);
+
 case 'open':        // the wizard asks whether the invite code is right before anyone types a page of text
 case 'create':
     $code = trim((string) ($config['invite'] ?? ''));
-    if ($code === '') no(403, 'closed');
+    if ($code === '' || !($config['setups_open'] ?? true)) no(403, 'closed');
     $store->slowDown('invite', 10, 900);
     if (!is_string($in['invite'] ?? null) || !hash_equals(mb_strtolower($code), mb_strtolower(trim($in['invite'])))) { $store->count('invite', 900); no(403, 'invite'); }
+    if ($store->made() >= $most('max_setups', 100)) no(507, 'full');
     if ($_GET['do'] === 'open') answer(['ok' => true, 'mail' => $mail->ready]);
     $store->slowDown('create', 10, 86400);
     $list = $in['kids'] ?? null;
@@ -132,7 +138,7 @@ case 'create':
     $secret = Store::word(26);
     $f = ['office' => hash('sha256', $secret), 'start' => $start, 'kids' => $kids, 'made' => $n, 'order' => 0, 'devices' => [], 'progress' => [], 'asks' => []];
     $store->count('create', 86400);
-    $id = $store->create($f, (int) ($config['max_families'] ?? 200)) ?? no(507, 'full');
+    $id = $store->create($f, $most('max_families', 200), $most('max_setups', 100)) ?? no(507, 'full');
     answer(office($store, $id, $f) + ['office' => "$id.$secret"]);
 
 case 'mail':        // send the links to the grown-up who just made them. The address is used here and kept nowhere
@@ -147,9 +153,10 @@ case 'mail':        // send the links to the grown-up who just made them. The ad
     try { $mail->links($to, $kids, $in['key'], $store->keepDays); $store->problem(''); answer(['ok' => true]); }
     catch (Throwable $e) { error_log('elf-tech mail: ' . $e->getMessage()); $store->problem($e->getMessage()); no(502, 'not sent'); }
 
-case 'family':      // what the workshop needs to greet a kid
+case 'family':      // what the workshop needs to greet a kid. It is asked once each time the workshop is opened, so this is where openings are counted
     [$id, $me] = byPlayKey($store, $in);
     $f = $store->read($id) ?? no(404, 'key');
+    if (!$store->opening($id, $most('opens_per_family', 500), $most('opens_per_day', 6000))) no(429, 'rest');
     answer(['ok' => true, 'id' => $id, 'first' => $me, 'start' => $f['start'], 'kids' => (object) plain($f['kids'])]);
 
 case 'hello':       // a screen says where it is, and picks up anything the parent asked for
@@ -216,6 +223,14 @@ case 'office':      // the grown-up's page: look, or change one thing
         return office($store, $id, $f);
     }) ?? no(404, 'key');
     answer($new ? $out + ['office' => "$id.$new"] : $out);
+
+case 'count':       // how much the site is used, for whoever runs it. Needs the owner's code from config.php
+    $code = trim((string) ($config['owner'] ?? ''));
+    if (strlen($code) < 16) no(403, 'off');
+    $store->slowDown('wrong', 30, 600);
+    if (!is_string($in['key'] ?? null) || !hash_equals($code, trim($in['key']))) { $store->count('wrong', 600); no(404, 'key'); }
+    answer(['ok' => true, 'open' => (bool) ($config['setups_open'] ?? true) && trim((string) ($config['invite'] ?? '')) !== '', 'made' => $store->made(), 'max' => $most('max_setups', 100), 'families' => $store->families(),
+        'per_family' => $most('opens_per_family', 500), 'per_day' => $most('opens_per_day', 6000), 'today' => gmdate('Y-m-d')] + $store->days());
 
 default: no(404, 'call');
 }
