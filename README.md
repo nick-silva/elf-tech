@@ -1,178 +1,65 @@
 # Elf Tech
 
-A website from Santa's engineers. A kid opens a link or scans a code, connects to the North Pole, passes a badge check,
-hears from Santa, then builds one of three big 3D brick sets bag by bag. A parent sets it up with a short wizard and can steer the
-build from their own page. Our own sets, names and figures.
+A North Pole workshop in a web browser, made for one child at a time. You answer three questions and get a link to give them.
+They connect to Santa's server, he greets them by name, and an elf engineer hands them a 3D brick set to build piece by piece.
+When it's finished, they can run around inside it.
 
-![The front door: candy cane letters over a globe with the North Pole on top](docs/door.webp)
+Children need no account and nothing to install. There are no ads and no tracking.
 
-## A quick tour
+![A finished pyramid with a giant golden scorpion, ready for free building](docs/pictures/finished.webp)
 
-| | |
-| --- | --- |
-| ![The setup wizard, choosing what the badge says](docs/setup.webp)<br>**A parent sets it up.** Pick what Santa has noticed, and see it take shape. | ![A red signal climbing the globe](docs/signal.webp)<br>**The kid connects.** The signal climbs from your part of the world to the Pole. |
-| ![Elves at work on the print floor while Santa talks](docs/santa.webp)<br>**Santa says hello,** in the parent's own words. | ![An open box with twelve numbered bags](docs/bags.webp)<br>**The box opens.** Twelve bags, numbered for a reason. |
-| ![A pyramid half built, with loose bricks sorted beside it](docs/build.webp)<br>**They build it,** with a booklet, sorted parts and bricks that click in. | ![The finished pyramid with a golden scorpion](docs/finished.webp)<br>**Then it's theirs to play with:** hats, poses, fireworks, one large scorpion. |
+## Try it on your computer
 
-## Three sets on the shelf
+1. Install [Node](https://nodejs.org), version 20 or newer.
+2. Press the green **Code** button on this page, choose **Download ZIP**, and unzip it.
+3. Open a terminal in that folder and type `npm start`.
+4. Open <http://localhost:8080> in your browser.
 
-![The kit shelf with three boxes](docs/shelf.webp)
+That is the whole thing with a pretend server. What you type stays in your browser, and no email is sent.
 
-| | |
-| --- | --- |
-| ![A tall white and gold tower with a jet on its landing pad](docs/skyguard.webp)<br>**Skyguard Tower.** Five floors of heroes, a jet, and someone moody on the roof. 377 pieces. | ![A dark keep with lava, stairs and an orange dragon](docs/emberkeep.webp)<br>**Emberkeep.** Lava, a hundred bad decisions, and a dragon who only wants a biscuit. 324 pieces. |
+## Put it on your own website
 
-The third is the **Pyramid of the Golden Scorpion**, 467 pieces, seen half built above.
+You need web hosting with PHP 8.1 or newer, which most ordinary hosting has. There is no database.
 
-![Running through Emberkeep as Fern, with a dragon next to the gate](docs/playmode.webp)
+1. Type `npm run build`. It makes a folder called `dist`.
+2. In `dist`, copy `config.sample.php` to `config.php`. Open the copy and put a code of your own between the quotes after
+   `'invite' =>`. Use 12 letters and numbers or more, so nobody can guess it.
+3. Upload everything in `dist` to a new folder on your website, such as `elf-tech`. Include the hidden file `.htaccess`.
+4. Open `https://your-site.example/elf-tech/setup/#your-code`, with your own address and code.
 
-**Then jump in.** In play mode they run around the finished set as one of its little people, hunting for golden cogs.
+That last address is the one link to send to family. It opens the setup with nothing to type.
 
-## The grown-up's page
+Before you send it, open `https://your-site.example/elf-tech/data/secret.php`. You should see an error or an empty page. If you see a
+long code, take the folder down, because your host isn't running PHP there.
 
-![The grown-up's page, with two screens playing](docs/office.webp)
+[More about hosting](docs/hosting.md) covers emailing the links, limits, updates and seeing how much it's used.
 
-From here, a grown-up sees who is playing, moves a build to any step, changes Santa's words or deletes it all.
+## A look inside
+
 Maple and Otis are made up.
 
-## Run it on your computer
-
-You need [Node](https://nodejs.org) 20 or newer and [PHP](https://www.php.net) 8.1 or newer. There is nothing to install with npm.
-
-    node build.js
-    cp site/config.sample.php dist/config.php
-
-Open `dist/config.php`, put any word in `invite`, then:
-
-    php -S localhost:8080 -t dist
-
-Go to http://localhost:8080 and type your invite word, or open http://localhost:8080/setup/#your-word to skip that. Building again empties `dist/`, including the test setups in it.
-
-To look at everything without PHP, run `node build.js preview`, then `npx http-server preview-dist` or any other
-static server. It has a pretend server inside, which never sends any mail.
-
-Check the server rules with `node build.js`, then `node test/api.js`, `node test/limits.js` and `node test/mail.js`. The mail test uses a pretend mail server on
-your own computer, so nothing is sent.
-
-Then run `node test/office.js`. It opens the grown-up's page in a real Chrome (Node 22 or newer) and makes the server slow, silent or
-late, to check that the page never shows a child or a link that is already gone. Without Chrome it says so and is skipped.
-
-## Send someone one link
-
-The address of the setup page with the invite code after a `#` opens the wizard with nothing to type:
-
-    https://your-site.example/elf-tech/setup/#your-invite-code
-
-The setup page makes that link too: type the code there and press "Get a link to send someone". Changing `invite` in `config.php`
-stops old links. Families that are already set up keep working.
-
-At the end, the wizard shows the links and emails them, when mail is set up in `config.php`: a play link for each child, and a
-separate link for the grown-up.
-
-## Limits
-
-A link gets passed around, so `config.php` holds limits. Without these lines, the numbers here apply:
-
-```php
-    'max_setups' => 100,       // how many families can ever be set up. Deleted ones count too
-    'setups_open' => true,     // false closes setup at once
-    'opens_per_family' => 500, // how often one family can open the workshop in a day
-    'opens_per_day' => 6000,   // the same for all families together
-    'owner' => '',             // a long random code of your own, 16 characters or more, for the page with the counts
-```
-
-- When every setup is used, or setup is closed, the wizard says sorry before it asks anything. Families that are set up carry on.
-- Past a daily limit, a child sees "The workshop is resting" and is asked to come back tomorrow. A workshop that is already open keeps
-  going, and the grown-up's page always works. The day starts at midnight UTC.
-- With `owner` filled in, `https://your-site.example/elf-tech/count/#the-owner-code` shows how many setups and openings there were.
-  It names no family. The same numbers are in `data/setups.php` and `data/days.php` on the server.
-- These limits don't stop anyone from loading the pages themselves, which the web server hands out without asking PHP. A first visit
-  to the workshop is about 350 KB, and browsers keep the big files until they change.
-
-## What is where
-
-| Folder | What it holds |
+| | |
 | --- | --- |
-| `engine/` | The 3D workshop: sets, building, play mode. Copied in by `tools/import-engine.js`, so don't edit it here |
-| `src/config.js` | The neutral words and settings around the engine |
-| `src/play.js` | Reads the play link, fetches that kid's setup, starts the engine |
-| `src/setup.*` | The wizard |
-| `src/office.*` | The grown-up's page for one family |
-| `src/count.*` | The owner's page with the counts |
-| `src/kid-form.js` | The form for one kid, shared by those two, with the badge lines and Santa's suggested words |
-| `site/api.php`, `site/store.php` | The server: PHP, no database |
-| `site/mail.php` | The one mail it sends |
-| `tools/deploy.sh` | What the "Put Elf Tech online" action runs |
-| `preview/` | The pretend server and frame for the preview |
+| ![The setup wizard, asking what Santa has noticed about Maple](docs/pictures/setup.webp) **The setup.** Three questions, with a live look at what the child will see. | ![The Elf Tech front door, with a dotted globe and northern lights](docs/pictures/door.webp) **The front door.** This is what opens when the child scans the code. |
+| ![A red signal climbing across a dotted globe towards the North Pole](docs/pictures/signal.webp) **The signal.** It travels from their part of the world to the Pole. | ![Rows of elves at work, with a message from Santa to Maple](docs/pictures/santa.webp) **Santa on the line.** Every word is yours to change. |
+| ![Three boxes on a shelf: a glass tower, a pyramid and a dark castle](docs/pictures/shelf.webp) **Three sets.** 324 to 467 pieces each. | ![Twelve numbered bags in front of a set's box](docs/pictures/bags.webp) **Numbered bags.** Pick one, burst it, and the pieces sort themselves. |
+| ![A half-built pyramid with the pieces for this step laid out](docs/pictures/build.webp) **Building.** Tap a piece to see where it goes. | ![A blue and white glass tower with a red jet on its landing pad](docs/pictures/skyguard.webp) **Skyguard Tower.** Home to heroes with their own problems. |
+| ![A dark castle with red roofs, a lava river and an orange dragon](docs/pictures/emberkeep.webp) **Emberkeep.** A lava river, a dragon, and somehow a library. | ![A green elf seen from behind, running up a stone path to the castle gate](docs/pictures/playmode.webp) **Play mode.** Pick a figure and run around the set you built. |
 
-## How families are kept apart
+The grown-up has a page of their own. It shows who is playing and where, and can change what Santa says, move a build to any step,
+or delete everything.
 
-- Setting up needs the invite code from `config.php`. With no code there, setup is closed.
-- Each family is one file in `data/`, with up to six kids. It holds first names or nicknames, badge lines, Santa's words,
-  a rough region, build progress, the kind of device in use, and set requests. It has no email addresses, birthdays or accounts.
-- A **play link** opens the workshop for one kid. A page opened with it also receives the setups of the other kids in the same
-  family, so a parent can switch who is playing.
-- The **grown-up's link** (`office/`) is a separate secret. Only its hash is stored, so a lost one can't be recovered.
-- Both secrets sit after the `#` in the link, which browsers don't send, so they don't land in web server logs.
-- The grown-up's **email address** is used to send the links and is not stored. A scrambled mark of it counts mails for up to two days.
-  Mail needs that family's own grown-up link, and goes at most 5 times for a family, 5 times a day to one address, 10 times a day
-  from one connection and 50 times a day in all. Its links start with `site` from `config.php`, and nothing Santa says is in it.
-- Text is checked and limited on the server, links and markup are refused, and wrong guesses are slowed down.
-- A grown-up can delete everything from their page. A family nobody opens for 180 days is deleted.
+![The grown-up's page, with two devices and where each build stands](docs/pictures/office.webp)
 
-## Put it on a website
+## What it keeps about a child
 
-It fits ordinary PHP hosting (8.1 or newer), in a folder of its own. Pushing code never puts anything online.
+A first name or nickname, the words you wrote for Santa, a rough part of the world, how far each build has got, and what kind of device
+is in use. It never asks for a birthday or a photo. A parent can delete everything, and it goes by itself after 180 days without a
+visit. Anyone who has a child's link can open it, so share it like you would share a photo.
 
-**With the button.** Do this once:
+[How it works](docs/how-it-works.md) has the details, and explains where to find things in the code.
 
-1. At your host, make an empty folder for it inside the folder your website uses, such as `elf-tech`. Then make an SFTP login that
-   opens only that folder.
-2. In this repository, go to Settings, Secrets and variables, Actions. Add four secrets: `SFTP_HOST`, `SFTP_USERNAME`,
-   `SFTP_PASSWORD`, and `INVITE_CODE`, the code people will need to set up a family (6 characters or more). To email the links, also
-   add `MAIL_FROM`, a mailbox at your host, and `MAIL_PASSWORD`.
-3. On the Variables tab there, add `SITE_URL`, the folder's address, such as `https://your-site.example/elf-tech`.
+## License
 
-After that, go to Actions, "Put Elf Tech online", Run workflow. It builds, runs the server checks, uploads, then checks the live
-site. It writes `config.php` the first time and never touches it again, so change settings on the server. It stops without uploading if the login opens a folder that holds something else, and it never deletes anything there.
-
-**By hand.** Run `node build.js`, copy `site/config.sample.php` to `dist/config.php`, set the invite code, and upload what is in
-`dist/`, including `.htaccess`. Check that `data/secret.php` in that folder shows an error or an empty page.
-
-**To update a site that is already up,** run `node build.js` and upload what is in `dist/` over the old files, with the
-`.html` files last, so nobody gets a new page before the files it asks for. Leave `config.php` and
-`data/` on the server as they are. An older `config.php` keeps working, and nothing is emailed until it has `site` and `mail`.
-
-## Turn on the mail
-
-Add these two settings to `config.php`, next to `invite`. This example is for IONOS:
-
-```php
-    'site' => 'https://your-site.example/elf-tech',
-    'mail' => [
-        'from' => 'elves@your-site.example',
-        'name' => 'Elf Tech',
-        'host' => 'smtp.ionos.com',
-        'port' => 465,
-        'password' => 'the mailbox password',
-    ],
-```
-
-- `from` is a mailbox on your own domain. IONOS turns away senders on any other domain. To send through a different mailbox on the
-  same domain, add `'user' => 'that-mailbox@your-site.example'` and use its password.
-- Port 465 is a private connection from the start. If the host blocks it, use 587.
-- With no `host`, it uses PHP's own `mail()`, which more often ends up in spam.
-- To try it, set up a family with your own email address. If the last page says the mail could not be sent, read
-  `data/mail-problem.php` over SFTP. It holds the reason, and it disappears after the next mail that works.
-
-## Bring in a newer engine
-
-    node tools/import-engine.js path/to/engine/source private-words.txt
-
-The script makes a few small changes that turn the engine into the shared version. If the engine has changed underneath one
-of them, it stops and says which. The optional second file lists words, one a line, that must not end up in here.
-Keep that file out of the repository.
-
-## Made with
-
-three.js (MIT), qrcode-generator by Kazuhiko Arase (MIT), Saira Condensed and JetBrains Mono (SIL Open Font License).
+[MIT](LICENSE) © 2026 Nick Silva. It includes three.js, a QR code generator and two fonts, which have
+[their own licenses](THIRD-PARTY-LICENSES.txt). The sets, figures and names are original. Elf Tech isn't connected to any toy company.

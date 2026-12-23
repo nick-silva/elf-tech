@@ -1,0 +1,48 @@
+# How Elf Tech works
+
+Plain JavaScript in the browser and plain PHP on the server. Nothing to install, no database, no framework.
+
+## Where to find things
+
+| Folder | What it holds |
+| --- | --- |
+| `engine/` | The 3D workshop. `2-set.js`, `2b-skyguard.js` and `2c-emberkeep.js` are the three sets, `7-intro.js` is the opening, `8-build.js` the building, `9-play.js` free building and `10-run.js` play mode. `order.json` lists the order they load in |
+| `src/config.js` | The words and settings around the engine, such as the elf's name |
+| `src/play.js` | Reads the child's link, fetches their setup and starts the engine |
+| `src/setup.*` | The setup wizard |
+| `src/office.*` | The grown-up's page |
+| `src/count.*` | The owner's page with the counts |
+| `src/kid-form.js` | The questions about one child, with the badge lines and Santa's suggested words |
+| `site/` | The server: `api.php` answers the pages, `store.php` keeps the files, `mail.php` sends the one email |
+| `preview/` | The pretend server behind `npm start` |
+| `build.js` | Puts it all together in `dist/` |
+
+## Links and keys
+
+- Setting up needs the invite code from `config.php`. With no code there, setup is closed.
+- A **play link** opens the workshop for one child. The page also receives the setups of the other children in the same family, so a parent
+  can switch who is playing.
+- The **grown-up's link** is a separate secret. The server keeps only a hash of it, so a lost one can't be recovered.
+- Each secret sits after the `#` in its link. Browsers don't send that part, so it doesn't end up in web server logs.
+- Wrong guesses are slowed down, and other websites can't call the server from a visitor's browser.
+
+## What is stored
+
+Each family is one file in `data/`, with up to six children: first names or nicknames, badge lines, Santa's words, a rough part of the
+world, build progress, the kind of device in use, and requests for new sets. Links and markup in the text are refused, and every page
+shows it as plain text.
+
+The grown-up's email address is used to send the links and isn't stored. To slow down guessing and flooding, scrambled marks of
+connections and mail addresses are kept for up to two days. `data/days.php` counts how often each family opened the workshop today, and
+the daily totals for 30 days.
+
+## Check your changes
+
+`npm test` runs four sets of checks. They need PHP 8.1 or newer, and the mail check also needs OpenSSL. Nothing leaves your computer.
+
+| File | What it checks |
+| --- | --- |
+| `test/api.js` | Who can open and change what |
+| `test/limits.js` | The limits and the counts |
+| `test/mail.js` | The email, against a pretend mail server |
+| `test/office.js` | The grown-up's page in a real Chrome, with a slow, silent or late server. It needs Node 22, and it is skipped if there is no Chrome |

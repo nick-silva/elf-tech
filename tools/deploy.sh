@@ -3,7 +3,7 @@
 # Needs SFTP_HOST, SFTP_USERNAME and SFTP_PASSWORD. The first time it also needs INVITE_CODE, to write config.php.
 # A config.php that is already on the server is never touched, so change settings there.
 # SITE_URL is the site's address: it is checked after the upload, and links in mail start with it. For mail, a first upload also
-# takes MAIL_FROM and MAIL_PASSWORD, and MAIL_HOST if it isn't smtp.ionos.com.
+# takes MAIL_FROM and MAIL_PASSWORD, and MAIL_HOST, the mail server's name.
 # The SFTP login should open the site's own empty folder. This never deletes anything on the server.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,8 +28,8 @@ if ! grep -qx 'config.php' <<<"$there"; then
   [ -n "${INVITE_CODE:-}" ] || { echo "Stopped, nothing uploaded. The first upload needs INVITE_CODE. Add it under Settings, Secrets and variables, Actions." >&2; exit 1; }
   node -e '
     const e = process.env, q = s => "\x27" + String(s).replace(/\\/g, "\\\\").replace(/\x27/g, "\\\x27") + "\x27", code = e.INVITE_CODE.trim();
-    if (code.length < 6 || code.length > 60) { console.error("INVITE_CODE should be 6 to 60 characters."); process.exit(1); }
-    const mail = e.MAIL_FROM && e.SITE_URL ? `    \x27mail\x27 => [\x27from\x27 => ${q(e.MAIL_FROM.trim())}, \x27name\x27 => \x27Elf Tech\x27, \x27host\x27 => ${q(e.MAIL_HOST || "smtp.ionos.com")}, \x27port\x27 => 465, \x27password\x27 => ${q(e.MAIL_PASSWORD || "")}],\n` : "";
+    if (code.length < 10 || code.length > 60) { console.error("INVITE_CODE should be 10 to 60 characters, and hard to guess."); process.exit(1); }
+    const mail = e.MAIL_FROM && e.SITE_URL ? `    \x27mail\x27 => [\x27from\x27 => ${q(e.MAIL_FROM.trim())}, \x27name\x27 => \x27Elf Tech\x27, \x27host\x27 => ${q((e.MAIL_HOST || "").trim())}, \x27port\x27 => 465, \x27password\x27 => ${q(e.MAIL_PASSWORD || "")}],\n` : "";
     require("fs").writeFileSync("dist/config.php", `<?php\nreturn [\n    \x27invite\x27 => ${q(code)},\n    \x27keep_days\x27 => 180,\n    \x27max_setups\x27 => 100,\n    \x27setups_open\x27 => true,\n    \x27opens_per_family\x27 => 500,\n    \x27opens_per_day\x27 => 6000,\n    \x27owner\x27 => \x27\x27,\n    \x27site\x27 => ${q((e.SITE_URL || "").replace(/\/+$/, ""))},\n${mail}];\n`);'
 fi
 # the pages go last, so nobody gets a new page while the files it asks for are still on their way
@@ -45,5 +45,5 @@ if [ -n "${SITE_URL:-}" ]; then
   [[ "$(post open '{"invite":"not-the-code-at-all"}')" =~ \"why\":\"(invite|full|closed)\" ]] && say ok 'the server answers and turns away a wrong code' || say NO 'the server does not answer as it should. Is this folder running PHP 8.1 or newer?'
   [ -z "$(curl -sS -m 25 "$url/config.php" | grep -i invite || true)" ] && say ok 'the settings file shows nothing' || say NO 'the settings file can be read: take the site down'
   c=$(code "$url/data/secret.php"); [[ "$c" =~ ^4 ]] && say ok 'the data folder is closed' || say NO "the data folder answered $c"
-  echo "The link to send people is $url/setup/# with the invite code right after the # sign." ; exit $bad
+  echo "The link to send people is your setup page with the invite code right after a # sign." ; exit $bad
 fi

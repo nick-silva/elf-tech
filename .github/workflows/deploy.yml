@@ -1,6 +1,7 @@
 name: Put Elf Tech online
 
-# Runs only when someone presses "Run workflow" on the Actions tab. Pushing code never puts anything online.
+# Needs the secrets listed in docs/hosting.md. Everything it is given is a secret, because the logs of a public repository are public.
+# Runs only when someone with write access presses "Run workflow" on the Actions tab. Pushing code never puts anything online.
 on:
   workflow_dispatch:
 
@@ -16,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -29,5 +32,6 @@ jobs:
           INVITE_CODE: ${{ secrets.INVITE_CODE }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
-          SITE_URL: ${{ vars.SITE_URL }}
+          MAIL_HOST: ${{ secrets.MAIL_HOST }}
+          SITE_URL: ${{ secrets.SITE_URL }}
         run: tools/deploy.sh
