@@ -34,6 +34,7 @@ button[aria-pressed=true]{background:#fff;color:var(--deep);border-color:#fff}.p
 .addr{font:400 14px/1.4 "JetBrains Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere;color:var(--ice);margin:6px 0 12px;user-select:all}
 .keep{background:#fff;color:var(--deep);padding:20px;margin:22px 0}.keep p,.keep .addr{color:#17346f}.keep h2{margin-bottom:4px}.keep p b{color:var(--deep)}.keep button{background:var(--blue);border-color:var(--blue)}
 /* office */
+#desk{transition:opacity .2s}#desk[aria-busy=true]{opacity:.55;pointer-events:none;transition-delay:.4s}
 section{border-top:1px solid var(--line);margin-top:34px;padding-top:20px}
 .screen{padding:16px 0;border-bottom:1px solid #2c5fb8}.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.top b{font-size:22px}.away{color:#9fc0ea}.screen p{margin:4px 0 12px}.screen .row{margin-top:10px}.wait{color:var(--gold)}
 ul.asks{padding:0;list-style:none;margin:0}.asks li{padding:8px 0;overflow-wrap:anywhere;border-bottom:1px solid #2c5fb8}

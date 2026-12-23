@@ -12,6 +12,7 @@ for v in SFTP_HOST SFTP_USERNAME SFTP_PASSWORD; do [ -n "${!v:-}" ] || { echo "M
 node build.js
 node test/api.js | tail -1
 node test/mail.js | tail -1
+node test/office.js | tail -1
 
 export LFTP_PASSWORD="$SFTP_PASSWORD"
 ftp() { lftp -c "set cmd:fail-exit yes; set net:max-retries 2; set net:timeout 20; set sftp:auto-confirm yes; open --env-password -u \"$SFTP_USERNAME\" \"sftp://$SFTP_HOST\"; $1"; }

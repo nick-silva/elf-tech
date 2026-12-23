@@ -54,6 +54,9 @@ static server. It has a pretend server inside, which never sends any mail.
 Check the server rules with `node build.js`, then `node test/api.js` and `node test/mail.js`. The mail test uses a pretend mail server on
 your own computer, so nothing is sent.
 
+Then run `node test/office.js`. It opens the grown-up's page in a real Chrome (Node 22 or newer) and makes the server slow, silent or
+late, to check that the page never shows a child or a link that is already gone. Without Chrome it says so and is skipped.
+
 ## Send someone one link
 
 The address of the setup page with the invite code after a `#` opens the wizard with nothing to type:
