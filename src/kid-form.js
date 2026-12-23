@@ -1,4 +1,4 @@
-// The form for one kid, used by the setup wizard (a part at a time) and the office (all at once).
+// The form for one kid, used by the setup wizard (a part at a time) and the grown-up's page (all at once).
 // Everything a person types is put on the page as text, never as markup.
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 const $ = id => document.getElementById(id);
@@ -51,16 +51,16 @@ function kidForm(kid) {
   const drawChips = () => { left.textContent = k.badge.length < 3 ? `Pick up to ${3 - k.badge.length} more.` : 'That is three. Take one off to change it.'; if (!chips.children.length) chips.append(...NOTICED.map(n => el('button', { type: 'button', textContent: n[0], onclick() { const i = k.badge.findIndex(b => b[0] === n[0]); if (i >= 0) k.badge.splice(i, 1); else if (k.badge.length < 3) k.badge.push(n.slice(0, 2)); drawChips(); redo(); } })));
     [...chips.children].forEach((c, i) => { const on = k.badge.some(b => b[0] === NOTICED[i][0]); c.ariaPressed = String(on); c.disabled = !on && k.badge.length > 2; }); };
   const late = el('input', { type: 'checkbox', id: id + '-late', checked: k.late, onchange() { k.late = this.checked; redo(); } });
-  const badge = el('div', {}, el('fieldset', {}, el('legend', {}, 'What has Santa noticed about them?', left), chips),
-    el('fieldset', {}, el('legend', { textContent: 'Or write one yourself' }), el('div', { className: 'pair' }, el('label', { htmlFor: ownL.id }, el('small', { textContent: 'The badge reads' }), ownL), el('label', { htmlFor: ownV.id }, el('small', { textContent: 'and finds' }), ownV))),
-    el('label', { className: 'tick', htmlFor: late.id }, late, el('span', {}, 'Their wish list was late or never sent', el('small', { textContent: 'The badge check hits a problem, and Santa says he knew already.' }))));
+  const badge = el('div', {}, el('fieldset', {}, el('legend', {}, 'Pick three things Santa has noticed', left), chips),
+    el('fieldset', {}, el('legend', { textContent: 'Or write one yourself' }), el('div', { className: 'pair' }, el('label', { htmlFor: ownL.id }, el('small', { textContent: 'Something they are known for' }), ownL), el('label', { htmlFor: ownV.id }, el('small', { textContent: 'How good are they?' }), ownV))),
+    el('label', { className: 'tick', htmlFor: late.id }, late, el('span', {}, 'Their wish list to Santa was late or never sent', el('small', { textContent: 'Tick this, and Santa tells them it doesn’t matter, because he knew already.' }))));
 
   // santa
   const boxes = el('div'), again = el('button', { type: 'button', className: 'plain', textContent: 'Go back to the suggested words', onclick() { own = false; k.santa = suggest(k); page = 0; words(); look(); } });
   const words = () => { again.hidden = !own; if (boxes.children.length === k.santa.length) { [...boxes.querySelectorAll('textarea')].forEach((t, i) => { if (t !== document.activeElement) t.value = k.santa[i]; }); return; }
     boxes.replaceChildren(...k.santa.map((s, i) => { const t = el('textarea', { id: `${id}-s${i}`, maxLength: LIMIT.santa, value: s, onfocus() { page = i; look(); }, oninput() { own = true; k.santa[i] = this.value; page = i; again.hidden = false; look(); } }); return el('label', { htmlFor: t.id }, i ? 'And then' : 'First', t); })); };
   const end = el('textarea', { id: id + '-end', maxLength: LIMIT.ending, value: k.ending, onfocus() { page = -1; look(); }, oninput() { k.ending = this.value; page = -1; look(); } });
-  const santa = el('div', {}, el('p', { textContent: 'These come up one at a time. Change any of them, or empty one to leave it out.' }), boxes, again, el('label', { htmlFor: end.id }, 'When the set is finished', end));
+  const santa = el('div', {}, el('p', { textContent: 'The words are ready to use as they are. You can change any of them, or empty a box to leave it out.' }), boxes, again, el('label', { htmlFor: end.id }, 'When the set is finished', end));
 
   drawChips(); words(); look();
   /** The first thing that needs fixing, as { part, text, at }, or null. */
@@ -68,7 +68,7 @@ function kidForm(kid) {
     const link = s => /https?:|www\.|@/i.test(s); k.name = k.name.trim();
     if (!k.name) return { part: 'who', text: 'Santa needs something to call them.', at: name };
     if (!/^[\p{L}\p{M}][\p{L}\p{M} '’.\-]*$/u.test(k.name)) return { part: 'who', text: 'Use letters only for the name.', at: name };
-    if (ownL.value.trim() && !ownV.value.trim() || !ownL.value.trim() && ownV.value.trim()) return { part: 'badge', text: 'Your own badge line needs both halves.', at: ownL.value.trim() ? ownV : ownL };
+    if (ownL.value.trim() && !ownV.value.trim() || !ownL.value.trim() && ownV.value.trim()) return { part: 'badge', text: 'Fill in both boxes for your own line, or empty them both.', at: ownL.value.trim() ? ownV : ownL };
     if (!k.badge.length) return { part: 'badge', text: 'Pick at least one thing Santa has noticed.', at: chips.children[0] };
     if (k.badge.some(b => link(b.join(' ')) || /[<>{}]/.test(b.join('')))) return { part: 'badge', text: 'Leave links and brackets out of the badge.', at: ownL };
     const s = k.santa.map(v => v.trim()).filter(Boolean); if (!s.length) return { part: 'santa', text: 'Santa has to say something.', at: boxes.querySelector('textarea') };

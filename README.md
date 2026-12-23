@@ -28,11 +28,11 @@ The third is the **Pyramid of the Golden Scorpion**, 467 pieces, seen half built
 
 **Then jump in.** In play mode they run around the finished set as one of its little people, hunting for golden cogs.
 
-## The parent's office
+## The grown-up's page
 
-![The parent's office, with two screens playing](docs/office.webp)
+![The grown-up's page, with two screens playing](docs/office.webp)
 
-From the office, a parent sees who is playing, moves a build to any step, changes Santa's words or deletes it all.
+From here, a grown-up sees who is playing, moves a build to any step, changes Santa's words or deletes it all.
 Maple and Otis are made up.
 
 ## Run it on your computer
@@ -46,12 +46,25 @@ Open `dist/config.php`, put any word in `invite`, then:
 
     php -S localhost:8080 -t dist
 
-Go to http://localhost:8080 and type your invite word. Building again empties `dist/`, including the test setups in it.
+Go to http://localhost:8080 and type your invite word, or open http://localhost:8080/setup/#your-word to skip that. Building again empties `dist/`, including the test setups in it.
 
 To look at everything without PHP, run `node build.js preview`, then `npx http-server preview-dist` or any other
-static server. It has a pretend server inside, and the invite code is `cocoa`.
+static server. It has a pretend server inside, which never sends any mail.
 
-Check the server rules with `node build.js && node test/api.js`.
+Check the server rules with `node build.js`, then `node test/api.js` and `node test/mail.js`. The mail test uses a pretend mail server on
+your own computer, so nothing is sent.
+
+## Send someone one link
+
+The address of the setup page with the invite code after a `#` opens the wizard with nothing to type:
+
+    https://your-site.example/elf-tech/setup/#your-invite-code
+
+The setup page makes that link too: type the code there and press "Get a link to send someone". Changing `invite` in `config.php`
+stops old links. Families that are already set up keep working.
+
+At the end, the wizard shows the links and emails them, when mail is set up in `config.php`: a play link for each child, and a
+separate link for the grown-up.
 
 ## What is where
 
@@ -61,9 +74,10 @@ Check the server rules with `node build.js && node test/api.js`.
 | `src/config.js` | The neutral words and settings around the engine |
 | `src/play.js` | Reads the play link, fetches that kid's setup, starts the engine |
 | `src/setup.*` | The wizard |
-| `src/office.*` | The parent's page for one family |
+| `src/office.*` | The grown-up's page for one family |
 | `src/kid-form.js` | The form for one kid, shared by those two, with the badge lines and Santa's suggested words |
 | `site/api.php`, `site/store.php` | The server: PHP, no database |
+| `site/mail.php` | The one mail it sends |
 | `tools/deploy.sh` | What the "Put Elf Tech online" action runs |
 | `preview/` | The pretend server and frame for the preview |
 
@@ -71,13 +85,16 @@ Check the server rules with `node build.js && node test/api.js`.
 
 - Setting up needs the invite code from `config.php`. With no code there, setup is closed.
 - Each family is one file in `data/`, with up to six kids. It holds first names or nicknames, badge lines, Santa's words,
-  a rough region, build progress, the kind of device in use, and set requests. It has no emails, birthdays or accounts.
+  a rough region, build progress, the kind of device in use, and set requests. It has no email addresses, birthdays or accounts.
 - A **play link** opens the workshop for one kid. A page opened with it also receives the setups of the other kids in the same
   family, so a parent can switch who is playing.
-- The **office link** is a separate secret. Only its hash is stored, so a lost one can't be recovered.
+- The **grown-up's link** (`office/`) is a separate secret. Only its hash is stored, so a lost one can't be recovered.
 - Both secrets sit after the `#` in the link, which browsers don't send, so they don't land in web server logs.
+- The grown-up's **email address** is used to send the links and is not stored. A scrambled mark of it counts mails for up to two days.
+  Mail needs that family's own grown-up link, and goes at most 5 times for a family, 5 times a day to one address, 10 times a day
+  from one connection and 50 times a day in all. Its links start with `site` from `config.php`, and nothing Santa says is in it.
 - Text is checked and limited on the server, links and markup are refused, and wrong guesses are slowed down.
-- A parent can delete everything from the office. A family nobody opens for 180 days is deleted.
+- A grown-up can delete everything from their page. A family nobody opens for 180 days is deleted.
 
 ## Put it on a website
 
@@ -88,15 +105,40 @@ It fits ordinary PHP hosting (8.1 or newer), in a folder of its own. Pushing cod
 1. At your host, make an empty folder for it inside the folder your website uses, such as `elf-tech`. Then make an SFTP login that
    opens only that folder.
 2. In this repository, go to Settings, Secrets and variables, Actions. Add four secrets: `SFTP_HOST`, `SFTP_USERNAME`,
-   `SFTP_PASSWORD`, and `INVITE_CODE`, the code people will need to set up a family (6 characters or more).
+   `SFTP_PASSWORD`, and `INVITE_CODE`, the code people will need to set up a family (6 characters or more). To email the links, also
+   add `MAIL_FROM`, a mailbox at your host, and `MAIL_PASSWORD`.
 3. On the Variables tab there, add `SITE_URL`, the folder's address, such as `https://your-site.example/elf-tech`.
 
 After that, go to Actions, "Put Elf Tech online", Run workflow. It builds, runs the server checks, uploads, then checks the live
-site. It stops without uploading if the login opens a folder that holds something else, and it never deletes anything there.
+site. It writes `config.php` the first time and never touches it again, so change settings on the server. It stops without uploading if the login opens a folder that holds something else, and it never deletes anything there.
 
 **By hand.** Run `node build.js`, copy `site/config.sample.php` to `dist/config.php`, set the invite code, and upload what is in
-`dist/`, including `.htaccess`. Check that `data/secret.php` in that folder shows an error or an empty page. For an update,
-upload over the old files and leave `data/` alone.
+`dist/`, including `.htaccess`. Check that `data/secret.php` in that folder shows an error or an empty page.
+
+**To update a site that is already up,** run `node build.js` and upload what is in `dist/` over the old files. Leave `config.php` and
+`data/` on the server as they are. An older `config.php` keeps working, and nothing is emailed until it has `site` and `mail`.
+
+## Turn on the mail
+
+Add these two settings to `config.php`, next to `invite`. This example is for IONOS:
+
+```php
+    'site' => 'https://your-site.example/elf-tech',
+    'mail' => [
+        'from' => 'elves@your-site.example',
+        'name' => 'Elf Tech',
+        'host' => 'smtp.ionos.com',
+        'port' => 465,
+        'password' => 'the mailbox password',
+    ],
+```
+
+- `from` is a mailbox on your own domain. IONOS turns away senders on any other domain. To send through a different mailbox on the
+  same domain, add `'user' => 'that-mailbox@your-site.example'` and use its password.
+- Port 465 is a private connection from the start. If the host blocks it, use 587.
+- With no `host`, it uses PHP's own `mail()`, which more often ends up in spam.
+- To try it, set up a family with your own email address. If the last page says the mail could not be sent, read
+  `data/mail-problem.php` over SFTP. It holds the reason, and it disappears after the next mail that works.
 
 ## Bring in a newer engine
 

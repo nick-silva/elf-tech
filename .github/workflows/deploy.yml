@@ -27,5 +27,7 @@ jobs:
           SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
           SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
           INVITE_CODE: ${{ secrets.INVITE_CODE }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           SITE_URL: ${{ vars.SITE_URL }}
         run: tools/deploy.sh

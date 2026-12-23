@@ -1,4 +1,4 @@
-/* The parent's pages: setup and office. Same colours and lettering as the workshop itself. */
+/* The grown-up's pages: setup and office. Same colours and lettering as the workshop itself. */
 :root{color-scheme:dark;--deep:#0a2a70;--blue:#1450b8;--ink:#fff;--ice:#cfe6ff;--line:#5f93e0;--red:#f23c30;--gold:#ffd98a}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--deep);color:var(--ink);font:500 19px/1.42 "Saira Condensed","Arial Narrow",Arial,sans-serif;overflow-x:clip}
@@ -32,7 +32,7 @@ button[aria-pressed=true]{background:#fff;color:var(--deep);border-color:#fff}.p
 .keys{display:grid;gap:18px;margin:22px 0}.key{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:start;border-top:1px solid var(--line);padding-top:18px}
 .qr{background:#fff;padding:8px;width:150px}.qr svg{display:block;width:100%;height:auto}
 .addr{font:400 14px/1.4 "JetBrains Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere;color:var(--ice);margin:6px 0 12px;user-select:all}
-.keep{background:#fff;color:var(--deep);padding:20px;margin:22px 0}.keep p,.keep .addr{color:#17346f}.keep h2{margin-bottom:4px}.keep button{background:var(--blue);border-color:var(--blue)}
+.keep{background:#fff;color:var(--deep);padding:20px;margin:22px 0}.keep p,.keep .addr{color:#17346f}.keep h2{margin-bottom:4px}.keep p b{color:var(--deep)}.keep button{background:var(--blue);border-color:var(--blue)}
 /* office */
 section{border-top:1px solid var(--line);margin-top:34px;padding-top:20px}
 .screen{padding:16px 0;border-bottom:1px solid #2c5fb8}.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.top b{font-size:22px}.away{color:#9fc0ea}.screen p{margin:4px 0 12px}.screen .row{margin-top:10px}.wait{color:var(--gold)}

@@ -68,14 +68,17 @@ final class Store {
         foreach (glob("$this->dir/slow/*.php") ?: [] as $f) if (@filemtime($f) < time() - 86400) @unlink($f);
     }
 
-    // ---- counters that slow down guessing and flooding. The caller's address is only kept scrambled, for a day at most ----
-    private function counter(string $what): string { return "$this->dir/slow/" . substr($this->sign($what . '|' . ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . gmdate('Y-m-d')), 0, 20) . '.php'; }
-    public function slowDown(string $what, int $most, int $seconds): void {
-        $hits = array_filter($this->load($this->counter($what)) ?? [], fn($t) => $t > time() - $seconds);
+    /** Why the last mail didn't go, for whoever looks after the site: data/mail-problem.php, read over SFTP. No addresses in it. */
+    public function problem(string $why): void { $f = "$this->dir/mail-problem.php"; if ($why === '') @unlink($f); else @file_put_contents($f, self::GUARD . gmdate('Y-m-d H:i') . " UTC  $why\n"); }
+
+    // ---- counters that slow down guessing and flooding. The caller's or receiver's address is only kept scrambled, for two days at most ----
+    private function counter(string $what, ?string $who): string { return "$this->dir/slow/" . substr($this->sign($what . '|' . ($who ?? $_SERVER['REMOTE_ADDR'] ?? '') . '|' . gmdate('Y-m-d')), 0, 20) . '.php'; }
+    public function slowDown(string $what, int $most, int $seconds, ?string $who = null): void {
+        $hits = array_filter($this->load($this->counter($what, $who)) ?? [], fn($t) => $t > time() - $seconds);
         if (count($hits) >= $most) no(429, 'slow down');
     }
-    public function count(string $what, int $seconds): void {
-        $file = $this->counter($what);
+    public function count(string $what, int $seconds, ?string $who = null): void {
+        $file = $this->counter($what, $who);
         $this->locked($file, function () use ($file, $seconds) { $hits = array_values(array_filter($this->load($file) ?? [], fn($t) => $t > time() - $seconds)); $hits[] = time(); $this->write($file, array_slice($hits, -60)); });
     }
 }

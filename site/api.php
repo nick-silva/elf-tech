@@ -4,15 +4,17 @@
 //
 // A family is one small file in the data folder. Two kinds of secret open it:
 //   play key    FAMILY.KID.SECRET   opens the workshop for one kid. Worked out from the server's own secret, never stored.
-//   office key  FAMILY.SECRET       opens the parent's page. Only its hash is stored, so a lost one can't be looked up.
+//   office key  FAMILY.SECRET       opens the grown-up's page. Only its hash is stored, so a lost one can't be looked up.
 // Both travel in the part of a link after the #, which browsers do not send, so they stay out of the web server's logs.
 declare(strict_types=1);
 require __DIR__ . '/store.php';
+require __DIR__ . '/mail.php';
 
 const MAX_BODY = 16384;
 const MAX_KIDS = 6;
 const MAX_DEVICES = 12;
 const MAX_ASKS = 40;
+const MAX_MAILS = 5;          // to one family, ever
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -40,6 +42,8 @@ $in = json_decode($raw, true, 12);
 if (!is_array($in)) no(400, 'not json');
 
 $config = is_file(__DIR__ . '/config.php') ? require __DIR__ . '/config.php' : [];
+if (!is_array($config)) $config = [];
+$mail = new Mail($config);      // not ready when config.php has no mail settings. Then the wizard doesn't offer to send anything
 $store = new Store($config['data'] ?? __DIR__ . '/data', max(1, (int) ($config['keep_days'] ?? 180)));
 
 // ---- tidy input ---------------------------------------------------------------------------------------------------
@@ -118,7 +122,7 @@ case 'create':
     if ($code === '') no(403, 'closed');
     $store->slowDown('invite', 10, 900);
     if (!is_string($in['invite'] ?? null) || !hash_equals(mb_strtolower($code), mb_strtolower(trim($in['invite'])))) { $store->count('invite', 900); no(403, 'invite'); }
-    if ($_GET['do'] === 'open') answer(['ok' => true]);
+    if ($_GET['do'] === 'open') answer(['ok' => true, 'mail' => $mail->ready]);
     $store->slowDown('create', 10, 86400);
     $list = $in['kids'] ?? null;
     if (!is_array($list) || !$list || count($list) > MAX_KIDS) no(422, 'kids');
@@ -130,6 +134,18 @@ case 'create':
     $store->count('create', 86400);
     $id = $store->create($f, (int) ($config['max_families'] ?? 200)) ?? no(507, 'full');
     answer(office($store, $id, $f) + ['office' => "$id.$secret"]);
+
+case 'mail':        // send the links to the grown-up who just made them. The address is used here and kept nowhere
+    $id = byOfficeKey($store, $in);
+    if (!$mail->ready) no(409, 'no mail');
+    $to = Mail::address($in['to'] ?? null) ?? no(422, 'address');
+    // at most 5 for a family, 5 a day to one address, 10 a day from one connection and 50 a day in all
+    $store->slowDown('mail', 10, 86400); $store->slowDown('mail to', 5, 86400, strtolower($to)); $store->slowDown('mail all', 50, 86400, 'all');
+    $f = $store->change($id, function (array &$f) { if (($f['mails'] ?? 0) >= MAX_MAILS) no(429, 'enough'); $f['mails'] = ($f['mails'] ?? 0) + 1; return $f; }) ?? no(404, 'key');
+    $store->count('mail', 86400); $store->count('mail to', 86400, strtolower($to)); $store->count('mail all', 86400, 'all');
+    $kids = []; foreach ($f['kids'] as $k => $v) $kids[] = [$v['name'], playKey($store, $id, $k, $v['rev'])];
+    try { $mail->links($to, $kids, $in['key'], $store->keepDays); $store->problem(''); answer(['ok' => true]); }
+    catch (Throwable $e) { error_log('elf-tech mail: ' . $e->getMessage()); $store->problem($e->getMessage()); no(502, 'not sent'); }
 
 case 'family':      // what the workshop needs to greet a kid
     [$id, $me] = byPlayKey($store, $in);
@@ -165,7 +181,7 @@ case 'ask':         // "please consider this set next"
         return ['ok' => true];
     }) ?? no(404, 'key'));
 
-case 'office':      // the parent's page: look, or change one thing
+case 'office':      // the grown-up's page: look, or change one thing
     $id = byOfficeKey($store, $in);
     $act = $in['act'] ?? 'look';
     if ($act === 'look') { $f = $store->read($id) ?? no(404, 'key'); answer(office($store, $id, $f)); }

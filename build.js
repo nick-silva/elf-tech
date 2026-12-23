@@ -19,5 +19,9 @@ put('play/index.html', page);
 for (const p of ['setup', 'office']) { put(`${p}/index.html`, read('src', p + '.html').replace('@@CSP@@', csp)); put(`${p}/${p}.js`, read('src', p + '.js')); }
 put('fonts.css', read('engine', 'fonts.css')); put('family.css', read('src', 'family.css')); put('kid-form.js', read('src', 'kid-form.js')); put('qrcode.js', read('src', 'vendor', 'qrcode.js')); put('icon.svg', read('src', 'icon.svg')); put('set.webp', fs.readFileSync(at('src', 'set.webp')));
 if (preview) { put('api.js', read('preview', 'api.js')); put('index.html', read('preview', 'index.html')); put('server.js', read('preview', 'server.js')); }
-else { put('api.js', read('src', 'api.js')); put('index.html', '<!DOCTYPE html><meta charset="utf-8"><title>Elf Tech</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=setup/"><a href="setup/">Set up Elf Tech</a>\n'); for (const f of ['api.php', 'store.php', '.htaccess', 'config.sample.php']) put(f, read('site', f)); }
+else { put('api.js', read('src', 'api.js')); put('index.html', '<!DOCTYPE html><meta charset="utf-8"><title>Elf Tech</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=setup/"><a href="setup/">Set up Elf Tech</a>\n'); for (const f of ['api.php', 'store.php', 'mail.php', '.htaccess', 'config.sample.php']) put(f, read('site', f)); }
+// a mark on every script and style address that changes with the content, so an update never mixes old files with new ones
+const mark = require('crypto').createHash('sha256'), pages = []; const walk = d => { for (const e of fs.readdirSync(at(out, d), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.(html|js|css)$/.test(f)) { mark.update(fs.readFileSync(at(out, f))); if (/\.html$|play\.js$/.test(f)) pages.push(f); } } };
+walk('.'); const v = '?v=' + mark.digest('hex').slice(0, 10);
+if (!preview) for (const f of pages) fs.writeFileSync(at(out, f), fs.readFileSync(at(out, f), 'utf8').replace(/((?:src|href)="[^":]+\.(?:js|css)|load\('[^']+\.js)(?=["'])/g, (m, a) => a + v));
 console.log(out, 'is ready');
