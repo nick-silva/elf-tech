@@ -307,6 +307,12 @@ const test = async (name, f) => {
     conf(box);
     assert.equal((await call('mail', { key: f.office, to: 'a@b.co' })).code, 200, 'mails that never left don’t use up the five');
     calm();
+    const g = await family('Bela');
+    conf({ ...box, port: 2599 });
+    for (let i = 0; i < 6; i++) assert.equal((await call('mail', { key: g.office, to: 'c@d.co' })).code, 502);
+    conf(box);
+    assert.equal((await call('mail', { key: g.office, to: 'c@d.co' })).code, 200, 'nor what the address can get in a day');
+    calm();
   });
   await test('without a mail server it uses PHP mail()', async () => {
     conf({ from: box.from });

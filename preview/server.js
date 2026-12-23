@@ -143,7 +143,12 @@ const PRETEND = (() => {
           return { ok: true, gone: true };
         case 'save-kid': {
           const l = f.kids[k].link;
-          f.kids[k] = { ...(f.kids[k].set ? { set: f.kids[k].set } : {}), ...kid(b.setup), link: l };
+          const begun = Object.values(f.progress[k] || {}).some(p => p.step > 0 || p.done),
+            was = f.kids[k].set,
+            now = { ...kid(b.setup), link: l };
+          if (was && (begun || !now.set)) now.set = was;
+          if (!was && begun) delete now.set;
+          f.kids[k] = now;
           break;
         }
         case 'add-kid':

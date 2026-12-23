@@ -118,6 +118,8 @@
     const p = editing.f.parts;
     $('edit-title').textContent = k ? `Setup for ${v.name}` : 'Add another child';
     $('edit-bad').textContent = '';
+    const hint = k && p.set.querySelector('legend small');
+    if (hint) hint.append(` If ${v.name}’s page is already open, the new pick shows after opening the link again.`);
     $('edit-parts').replaceChildren(p.who, p.set, p.badge, p.santa);
     $('edit-see').replaceChildren(editing.f.sight);
     $('edit').showModal();

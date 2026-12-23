@@ -314,6 +314,7 @@ switch ($_GET['do'] ?? '') {
         } catch (Throwable $e) {
             error_log('elf-tech mail: ' . $e->getMessage());
             $store->problem($e->getMessage());
+            $store->uncount('mail to', strtolower($to)); // one that never left doesn't use up what this address can get in a day
             $store->change($id, function (array &$f) {
                 $f['mails'] = max(0, ($f['mails'] ?? 1) - 1); // one that never left doesn't use up the family's five
             });
@@ -401,7 +402,11 @@ switch ($_GET['do'] ?? '') {
                 switch ($act) {
                     case 'save-kid':
                         $k ?? no(404, 'kid');
-                        $f['kids'][$k] = kid($in['setup'] ?? null) + array_intersect_key($f['kids'][$k], ['rev' => 1, 'set' => 1]);
+                        $setup = kid($in['setup'] ?? null);
+                        if (array_filter($f['progress'][$k] ?? [], fn($p) => $p['step'] > 0 || $p['done'])) {
+                            unset($setup['set']); // the child has begun, maybe while the form was open, so the first set stays what it was
+                        }
+                        $f['kids'][$k] = $setup + array_intersect_key($f['kids'][$k], ['rev' => 1, 'set' => 1]);
                         break;
                     case 'add-kid':
                         $once = $in['once'] ?? null; // the same child sent twice, after a lost answer, is added once

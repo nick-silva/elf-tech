@@ -255,4 +255,9 @@ final class Store {
             $this->write($file, array_slice($hits, -60));
         });
     }
+    /** Takes back the last one counted. */
+    public function uncount(string $what, ?string $who = null): void {
+        $file = $this->counter($what, $who);
+        $this->locked($file, fn() => $this->write($file, array_slice($this->load($file) ?? [], 0, -1)));
+    }
 }

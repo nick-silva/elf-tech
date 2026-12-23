@@ -413,9 +413,15 @@ Object.assign(RUN, {
       )
         continue;
       if (!this.roomy(V3(wx, f + 0.02, wz))) continue;
+      {
+        const L = Math.hypot(X, Z),
+          Y = f + 1.2 - (c.y + 1.6),
+          D = Math.hypot(L, Y);
+        if (this.w.ray(V3(c.x, c.y + 1.6, c.z), V3(X / D, Y / D, Z / D), D, 0, this.gate > 0.5) < D - 0.1) continue;
+      }
       to = [wx, f + 0.02, wz];
       break;
-    }
+    } // never through a wall
     this.lift = { to: to || [c.x, c.y + 1.8, c.z], from, t: 0, d: 0.42, up: 1.5 };
   }),
   /* ---- driving ---- */

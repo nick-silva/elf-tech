@@ -550,6 +550,11 @@ Object.assign(RUN, {
     if (gear) gear.o.visible = false;
     this.me = l;
     this.p.set(l.x, Math.max(l.y, 0) + 0.05, l.z);
+    {
+      const w = SET.view.w / 2 + 1;
+      if ((Math.abs(l.x) > w || Math.abs(l.z) > w) && this.w && this.w.floor(l.x, l.z, 60, true) > this.p.y + 1)
+        this.p.set(0, -0.05, 34);
+    }
     this.v.set(0, 0, 0);
     this.safe = this.p.clone();
     this.trail = [];

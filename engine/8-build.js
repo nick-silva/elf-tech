@@ -101,7 +101,7 @@ function tidy(s, id) {
   return s;
 }
 // the set that was picked for this child to start with. Without a pick it is the first one on the shelf
-const FIRST = () => (SETS[WHO.set] ? WHO.set : ORDER()[0]);
+const FIRST = () => (SETS.hasOwnProperty(WHO.set) ? WHO.set : ORDER()[0]);
 const begun = () => Object.values(ME.sets).some(s => s && (s.step > 0 || s.done || (s.placed || []).length > 0));
 // who is playing, which set, and optionally which step to put it back to
 function place(a) {
@@ -114,8 +114,8 @@ function place(a) {
   ME = DATA.players[DATA.who] = obj(DATA.players[DATA.who]);
   ME.sets = obj(ME.sets);
   ME.asks = (Array.isArray(ME.asks) ? ME.asks : []).filter(v => v && typeof v === 'object');
-  if (a.set && SETS[a.set]) ME.set = a.set;
-  if (!SETS[ME.set]) ME.set = FIRST();
+  if (SETS.hasOwnProperty(a.set)) ME.set = a.set;
+  if (!SETS.hasOwnProperty(ME.set)) ME.set = FIRST();
   useSet(ME.set);
   AT = { m: ME, id: SET.id };
   SEEN = JSON.stringify(ME.sets[SET.id]) || '';
@@ -952,6 +952,7 @@ beforeSet.push(() => {
     B.clear();
   }
   B.pages = {};
+  for (const k in FACE) delete FACE[k];
 });
 Object.assign(B, {
   enter(a = {}) {
@@ -1258,7 +1259,11 @@ Object.assign(B, {
       q ? q.n++ : parts.push({ p, n: 1 });
     });
     const pg = { pic, parts };
-    if (!(R3 && R3.getContext && R3.getContext().isContextLost())) this.pages[n] = pg;
+    if (!(R3 && R3.getContext && R3.getContext().isContextLost())) {
+      this.pages[n] = pg;
+      const K = Object.keys(this.pages);
+      if (K.length > 24) delete this.pages[K.reduce((x, y) => (Math.abs(y - n) > Math.abs(x - n) ? y : x))];
+    }
     return pg;
   },
   thumb(p) {

@@ -1503,6 +1503,7 @@ function useSet(id) {
   if (!SETS[id]) id = ORDER()[0];
   if (SET && SET.id === id) return;
   beforeSet.forEach(f => f());
+  for (const k in LOCAL) delete LOCAL[k];
   SET = setParts(id);
   FIGS = SET.figs;
   BAGS = SET.made;

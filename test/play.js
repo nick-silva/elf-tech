@@ -183,6 +183,13 @@ const test = async (name, f) => {
     const others = ORDER().filter(o => o !== id).map(o => SETS[o].name);
     return { at, id, step: SAVE.step, name: SETS[id].name, wrong: [...said].filter(s => others.some(o => s.toLowerCase().includes(o.toLowerCase()))), named: [...said].some(s => s.includes(SETS[id].name)), stray: [...said].filter(s => id !== 'scorpion' && /pyramid|scorpion/i.test(s)) };
   } catch (e) { return { why: e.message }; } })()`;
+  await test('a pick that is no set at all opens the workshop with the first one', async () => {
+    const a = await post('create', { invite: 'c', kids: [{ ...kid('Ada'), set: 'constructor' }], start: [38, -118] }),
+      p = await open(a.links.k1);
+    assert.equal(await p.run('SET.id'), 'scorpion');
+    await p.run(`place({ set: 'constructor' })`);
+    assert.equal(await p.run('SET.id'), 'scorpion');
+  });
   const all = (await (await fetch(base + 'sets.js')).text()).match(/"id":"[^"]+/g).map(s => s.slice(6)),
     picks = [undefined, ...all];
   while (picks.length) {
