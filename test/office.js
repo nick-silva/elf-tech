@@ -2,7 +2,7 @@
 // checks that the page never shows what is no longer true. See browser.js for what it needs.
 const fs = require('fs'),
   assert = require('assert'),
-  { net, dir, base, nap, kid, post, errors, start } = require('./browser.js');
+  { net, dir, base, nap, kid, post, patience, errors, start } = require('./browser.js');
 const shows = name => `document.body.textContent.includes('${name}')`,
   seen = id => `!!document.getElementById('${id}').offsetParent`,
   GONE = `${seen('shut')} && !${seen('desk')} && /all deleted/.test(document.getElementById('shut-why').textContent) && !${shows('Ada')} && !${shows('Bela')}`;
@@ -26,6 +26,7 @@ const test = async (name, f) => {
 (async () => {
   const newPage = await start();
   const open = async () => {
+    patience();
     const a = await post('create', { invite: 'c', kids: [kid('Ada'), kid('Bela')], start: [38, -118] }),
       p = await newPage(base + 'office/#' + a.office);
     page = p;
@@ -164,6 +165,31 @@ const test = async (name, f) => {
     await p.press('#edit-yes');
     await p.until(`!document.getElementById('edit').open`);
     assert.equal(await p.run(cards), 4);
+  });
+  await test('the first set can be changed until the child has started building', async () => {
+    const p = await open(),
+      { a } = p,
+      set = async () => (await post('office', { key: a.office })).kids.k1.set,
+      edit = async () => {
+        await p.run(`[...document.querySelectorAll('#kids button')].find(b => b.textContent === 'Change setup').click()`);
+        await p.until(`document.getElementById('edit').open`);
+      };
+    await edit();
+    await p.run(`document.querySelector('#edit-parts input[value=emberkeep]').click()`);
+    await p.press('#edit-yes');
+    await p.until(`!document.getElementById('edit').open`);
+    assert.equal(await set(), 'emberkeep');
+    const old = kid('Ada'); // a page from before there was a choice doesn't lose it
+    await post('office', { key: a.office, act: 'save-kid', kid: 'k1', setup: old });
+    assert.equal(await set(), 'emberkeep');
+    await post('hello', { key: a.links.k1, device: 'aaaaaaaa', label: 'iPad', where: '', player: 'k1', set: 'emberkeep', step: 3, done: false });
+    await p.until(`document.getElementById('progress').textContent.includes('Emberkeep')`, 12000);
+    await edit();
+    assert.equal(await p.run(`document.querySelectorAll('#edit-parts input[type=radio]').length`), 0);
+    assert(await p.run(`document.getElementById('edit-parts').textContent.includes('stays Emberkeep')`));
+    await p.press('#edit-yes');
+    await p.until(`!document.getElementById('edit').open`);
+    assert.equal(await set(), 'emberkeep');
   });
   await test('the boxes for moving a build follow the child until somebody picks something', async () => {
     const p = await open(),

@@ -982,7 +982,7 @@ Object.assign(RUN, {
       tip = (this.msg && NOW - this.msgT < 5) || NOW - this.tip < 27,
       f = v => v.toFixed(1);
     if (this.ride && this.raceCar) {
-      const y = tip && !wide ? (this.pickWho ? 300 : 168) : 78,
+      const y = this.pickWho ? (wide ? 144 : tip ? 300 : 206) : tip && !wide ? 168 : 78,
         hot = NOW - L.flash < 3,
         w = 158;
       plate(14, y, w, 62, hot ? RED : '#0b2f7e', 0.88, 9);

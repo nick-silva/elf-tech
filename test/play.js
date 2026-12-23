@@ -1,7 +1,7 @@
 // node test/play.js   Opens children's links in a real Chrome and checks that a build is never lost, moved or kept from the
 // child it belongs to. See browser.js for what it needs.
 const assert = require('assert'),
-  { net, base, nap, kid, post, errors, start } = require('./browser.js');
+  { net, base, nap, kid, post, patience, errors, start } = require('./browser.js');
 const DOOR = `!document.getElementById('door').hidden && document.querySelector('#door h1').textContent`,
   READY = `typeof scene !== 'undefined' && scene === 'gate'`,
   STEPS_OF = (k, set = 'scorpion') => `(((DATA.players.${k} || {}).sets || {})['${set}'] || {}).step | 0`;
@@ -24,7 +24,7 @@ const test = async (name, f) => {
 
 (async () => {
   const newPage = await start(),
-    family = (...names) => post('create', { invite: 'c', kids: names.map(kid), start: [38, -118] }),
+    family = (...names) => patience() || post('create', { invite: 'c', kids: names.map(kid), start: [38, -118] }),
     office = (a, act, more) => post('office', { key: a.office, act, ...more }),
     url = key => base + 'play/#' + key;
   // opens a link and waits for the front door of the workshop. "builds" puts builds on this device first, like { k1: 30 }
@@ -149,6 +149,57 @@ const test = async (name, f) => {
     const r = await open(a.links.k1); // a new window, same link as last time
     assert.equal(await r.run('WHO.name'), 'Bela');
   });
+  // From the front door to the first brick, for every set a grown-up can pick, by pressing the workshop's own buttons.
+  // Everything it writes or says on the way is kept, and none of it may be about another set.
+  const FIRST_VISIT = `(async () => { try {
+    const said = new Set(), draw = G2.fillText, nap = () => new Promise(r => setTimeout(r)), id = WHO.set || ORDER()[0], went = [];
+    G2.fillText = function (s, ...a) { said.add(String(s)); return draw.call(this, s, ...a); };
+    const press = async b => {
+      for (let i = 0; i < 900; i++) {
+        const q = BTN.get(b);
+        if (q && q.fn && q.seen > 0 && !wipeTo && wipeT < 0) { q.fn(); tick(0.05); return went.push(b); }
+        tick(0.05);
+        if (i % 20 === 0) await nap();
+      }
+      throw new Error('no way on at ' + scene + ', wanted ' + b + ', after ' + went);
+    };
+    const to = async s => { for (let i = 0; i < 1500; i++) { if (scene === s && !wipeTo && wipeT < 0) return; tick(0.05); if (i % 20 === 0) await nap(); } throw new Error('never got to ' + s); };
+    R3.render = () => {}; // the words are what counts here, and without the 3D it goes fast
+    await to('gate');
+    await press('connect'); await to('link'); await to('badge');
+    for (let i = 0; i < 5; i++) await press('scan');
+    await press('down'); await to('shaft'); await to('floor');
+    for (let i = 0; i < 40 && wipeTo == null; i++) await press('next');
+    await to('plans');
+    const at = [SET.id];
+    for (let i = 0; i <= BAGS.length; i++) await press('nx');
+    await press('pr'); await to('print'); SC.print.p = 0.2; tick(0.05); SC.print.p = 0.8; tick(0.05); SC.print.p = 0.999;
+    await press('shelf'); await to('shelf');
+    at.push(SC.shelf.ids[SC.shelf.sel]);
+    await press('open'); await press('bag1'); await to('build');
+    B.tear();
+    for (let i = 0; i < 600 && SAVE.step < 1; i++) { if (i % 20 === 19) { B.auto(); await nap(); } tick(0.05); }
+    at.push(SET.id);
+    const others = ORDER().filter(o => o !== id).map(o => SETS[o].name);
+    return { at, id, step: SAVE.step, name: SETS[id].name, wrong: [...said].filter(s => others.some(o => s.toLowerCase().includes(o.toLowerCase()))), named: [...said].some(s => s.includes(SETS[id].name)), stray: [...said].filter(s => id !== 'scorpion' && /pyramid|scorpion/i.test(s)) };
+  } catch (e) { return { why: e.message }; } })()`;
+  const all = (await (await fetch(base + 'sets.js')).text()).match(/"id":"[^"]+/g).map(s => s.slice(6)),
+    picks = [undefined, ...all];
+  while (picks.length) {
+    patience();
+    const six = picks.splice(0, 6),
+      a = await post('create', { invite: 'c', kids: six.map(set => ({ ...kid('Ada'), ...(set ? { set } : {}) })), start: [38, -118] });
+    for (const [i, set] of six.entries())
+      await test(set ? `the whole first visit is about the ${set} set when that is the pick` : 'without a pick, a child starts with the first set', async () => {
+        const p = await open(a.links['k' + (i + 1)]),
+          r = await p.run(FIRST_VISIT),
+          id = set || all[0];
+        assert.equal(r.why, undefined);
+        assert.deepEqual(r.at, [id, id, id]);
+        assert.equal(r.step, 1);
+        assert.deepEqual([r.wrong, r.stray, r.named], [[], [], true]);
+      });
+  }
   await nap(100);
   if (errors.length) {
     bad++;

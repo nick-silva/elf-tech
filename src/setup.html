@@ -3,8 +3,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#0a2a70">
 @@CSP@@
 <link rel="icon" href="../icon.svg"><link rel="stylesheet" href="../fonts.css"><link rel="stylesheet" href="../family.css"></head><body><main>
-<div id="open"><form id="open-form" class="split"><div><h1>Set up Elf Tech for a child</h1><p>It’s a present that opens in a web browser. The child connects to the North Pole, hears from Santa by name, then builds one of three big 3D brick sets piece by piece.</p>
-<p>You answer three short questions, and you get a link to give them. It takes a few minutes, and nothing you pick is final.</p>
+<div id="open"><form id="open-form" class="split"><div><h1>Set up Elf Tech for a child</h1><p>It’s a present that opens in a web browser. The child connects to the North Pole, hears from Santa by name, then builds one of <span id="many">many</span> big 3D brick sets piece by piece.</p>
+<p>You answer four short questions, and you get a link to give them. It takes a few minutes, and nothing you pick is final.</p>
 <div id="code-box"><label for="code">Invite code<small>From the person who told you about this</small><input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60"></label></div><p class="bad" id="code-bad" role="alert"></p>
 <div class="row"><button class="go" id="start">Start</button><button type="button" class="plain" id="pass">Get a link to send someone</button></div>
 <div id="pass-box" class="keep" hidden><h2>One link to send</h2><p>Whoever opens it goes straight into the setup, with no code to type. Send it only to people you trust with it.</p><div id="pass-link"></div></div></div>
@@ -18,4 +18,4 @@
 <div id="done" hidden><h1>It’s ready</h1><div id="mailed" hidden><p id="mail-word" role="status"></p><form id="again" class="row" hidden><label for="email2" style="flex:1 1 260px;margin:0">Send it to<input id="email2" type="email" autocomplete="email" inputmode="email" maxlength="200" required></label><button style="align-self:end" id="again-go">Send the links</button></form></div>
 <h2 style="margin-top:22px">For the child</h2><p id="how"></p><div class="keys" id="plays"></div>
 <div class="keep"><h2>For you, the grown-up</h2><p>This link is only for you. It shows how the building is going. You can also change what Santa says there, help with a tricky step, or delete everything. <b id="only-here">Copy it somewhere safe now, because it can’t be looked up later.</b></p><div id="office-link"></div></div></div>
-</main><script src="../qrcode.js"></script><script src="../api.js"></script><script src="../kid-form.js"></script><script src="setup.js"></script></body></html>
+</main><script src="../qrcode.js"></script><script src="../api.js"></script><script src="../sets.js"></script><script src="../kid-form.js"></script><script src="setup.js"></script></body></html>

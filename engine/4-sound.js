@@ -95,6 +95,12 @@ const SND = (() => {
   return {
     tone,
     noise: hiss,
+    sleep(v) {
+      if (ac)
+        try {
+          v ? ac.suspend() : ac.resume();
+        } catch (e) {}
+    },
     start() {
       if (ac) {
         ac.resume && ac.resume();

@@ -83,6 +83,7 @@
       scan: v.badge,
       santa: v.santa,
       ending: v.ending,
+      set: v.set, // the one they start with
       welcome: 'Everything checks out. Santa said you might drop in.',
       ...(v.late
         ? {

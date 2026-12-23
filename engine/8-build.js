@@ -31,7 +31,8 @@ const read = k => {
    and the one on the bench is never swapped in the middle of something: it goes in FRESH, nothing of it is saved from here any more, and the next frame starts the scene again with it (see caughtUp) */
 let FRESH = null,
   SEEN = '',
-  AT = null; // SEEN is the build on the bench as this window last read or wrote it, AT is where it lives
+  AT = null,
+  LOST = false; // SEEN is the build on the bench as this window last read or wrote it, AT is where it lives
 const merge = d => {
   let old = false;
   d = obj(d);
@@ -77,7 +78,10 @@ const store = order => {
   if (FRESH) AT.m.sets[AT.id] = FRESH;
   try {
     localStorage.setItem(KEY, JSON.stringify(DATA));
-  } catch (e) {}
+    LOST = false;
+  } catch (e) {
+    LOST = true;
+  }
   if (FRESH) AT.m.sets[AT.id] = SAVE;
   try {
     self.sessionStorage.setItem(KEY, DATA.who);
@@ -93,8 +97,12 @@ function tidy(s, id) {
   if (!Array.isArray(s.placed)) s.placed = [];
   s.done = !!s.done;
   s.free = obj(s.free);
+  for (const k in s.free) if (!Array.isArray(s.free[k])) delete s.free[k];
   return s;
 }
+// the set that was picked for this child to start with. Without a pick it is the first one on the shelf
+const FIRST = () => (SETS[WHO.set] ? WHO.set : ORDER()[0]);
+const begun = () => Object.values(ME.sets).some(s => s && (s.step > 0 || s.done || (s.placed || []).length > 0));
 // who is playing, which set, and optionally which step to put it back to
 function place(a) {
   a = a || {};
@@ -105,9 +113,9 @@ function place(a) {
   WHO = CONFIG.players[DATA.who];
   ME = DATA.players[DATA.who] = obj(DATA.players[DATA.who]);
   ME.sets = obj(ME.sets);
-  if (!Array.isArray(ME.asks)) ME.asks = [];
+  ME.asks = (Array.isArray(ME.asks) ? ME.asks : []).filter(v => v && typeof v === 'object');
   if (a.set && SETS[a.set]) ME.set = a.set;
-  if (!SETS[ME.set]) ME.set = ORDER()[0];
+  if (!SETS[ME.set]) ME.set = FIRST();
   useSet(ME.set);
   AT = { m: ME, id: SET.id };
   SEEN = JSON.stringify(ME.sets[SET.id]) || '';
@@ -980,7 +988,8 @@ Object.assign(B, {
     this.load(SAVE.step, mid ? 'neat' : 'bag', keep);
   },
   leave() {
-    this.book = null;
+    this.book = this.moving = this.grab = null;
+    this.pressHeld = 0;
     SND.music(false);
     this.clear();
     this.unfree();
@@ -1039,6 +1048,8 @@ Object.assign(B, {
   // lay a bag out: like beside like, in rows, as big as the mat allows
   load(n, how, placed = []) {
     this.clear();
+    this.grab = null;
+    this.pressHeld = 0;
     const s = STEPS[n];
     this.step = n;
     this.placed = new Set(placed.filter(i => i >= s.from && i < s.to));
@@ -1246,7 +1257,9 @@ Object.assign(B, {
       const q = parts.find(v => v.p.key === p.key);
       q ? q.n++ : parts.push({ p, n: 1 });
     });
-    return (this.pages[n] = { pic, parts });
+    const pg = { pic, parts };
+    if (!(R3 && R3.getContext && R3.getContext().isContextLost())) this.pages[n] = pg;
+    return pg;
   },
   thumb(p) {
     if (FACE[p.key]) return FACE[p.key];
@@ -1856,7 +1869,13 @@ Object.assign(B, {
       text(CONFIG.guide, x + 20, y + 34, 22, { w: 700 });
       L.forEach((l, i) => text(l, x + 20, y + 62 + i * 24, 20));
       const q = y + 72 + L.length * 24;
-      text('Switching screens? Your workshop code is', x + 20, q + 8, 17, { c: ICE, max: w - 40 });
+      text(
+        LOST ? 'This screen can’t remember builds. Write down your code:' : 'Switching screens? Your workshop code is',
+        x + 20,
+        q + 8,
+        17,
+        { c: ICE, max: w - 40 }
+      );
       mono(codeFor(this.step), x + 20, q + 34, 19, { max: w - 40 });
       button('nextbag', `Open bag ${n + 1}: ${b.name}`, x + 14, y + h - 74, w - 28, 60, () => this.load(this.step, 'bag'), {
         kind: 'red',

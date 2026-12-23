@@ -19,6 +19,11 @@ stage.addEventListener('pointerdown', e => {
   if (pts.size === 2) {
     const [a, b] = [...pts.values()];
     pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (press && press.took && ptr && s.up) {
+      s.grab = null;
+      s.pressHeld = 0;
+      s.up(ptr.x, ptr.y);
+    }
     press = null;
     dragging = false;
     return;
@@ -302,7 +307,9 @@ function boot() {
   setInterval(sendAsks, 60000);
   helloLoop();
   addEventListener('visibilitychange', () => {
+    SND.sleep(document.hidden);
     if (!document.hidden) hello();
+    else SND.motor(0);
   });
   requestAnimationFrame(loop);
 }

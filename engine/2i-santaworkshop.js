@@ -121,6 +121,7 @@ SETS.santaworkshop = {
     zc: () => 0,
     printTop: 9.6,
     heart: 0,
+    turn: -0.4,
     w: 32,
     front: 20.5,
     high: 18.4,

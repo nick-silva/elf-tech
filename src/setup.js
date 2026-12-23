@@ -24,6 +24,7 @@
   const who = i => forms[i].kid.name.trim() || 'the child';
   const STEPS = [
     ['who', () => (at ? 'Who else is playing?' : 'Who is it for?')],
+    ['set', () => `Which set does ${who(at)} build first?`],
     ['badge', () => `What has Santa noticed about ${who(at)}?`],
     ['santa', () => `What does Santa say to ${who(at)}?`]
   ];
@@ -51,7 +52,7 @@
           ]
         : [])
     );
-    f.sight.classList.toggle('words', part === 'santa');
+    f.look(part);
     $('see').replaceChildren(f.sight);
     $('back').hidden = !step && !at;
     $('next').textContent = 'Next';
@@ -77,6 +78,7 @@
             el('b', { textContent: v.name }),
             el('span', { textContent: v.badge.map(b => b[0]).join(', ') })
           ),
+          el('p', { textContent: `First set: ${setOf(v.set).name}` }),
           el('p', { textContent: `Santa starts with: “${v.santa[0]}”` }),
           el(
             'div',
@@ -254,7 +256,7 @@
       bad.at && bad.at.focus();
       return;
     }
-    if (step < 2) {
+    if (step < STEPS.length - 1) {
       step++;
       drawStep();
     } else review();
@@ -311,6 +313,7 @@
   addEventListener('beforeunload', e => {
     if (forms.length && !safe) e.preventDefault();
   });
+  $('many').textContent = SETS_LIST.length;
   show('open');
   ELF.call('room', {}).then(a => {
     if (a.ok && a.keep) $('keep-days').textContent = a.keep;

@@ -80,6 +80,7 @@ function drawGlobe(px, r, spin, tilt, pw = 0) {
 SC.gate = {
   enter(a) {
     place(a);
+    if (!(a && a.set) && !begun()) place({ set: FIRST() });
     this.code = false;
     this.warp = 0;
     SND.hum(0);
@@ -647,7 +648,7 @@ SC.floor = {
             this.pt = -999;
             return;
           }
-          if (last) go('plans', { set: ORDER()[0] });
+          if (last) go('plans', { set: FIRST() });
           else {
             this.pg++;
             this.pt = NOW;
@@ -676,7 +677,7 @@ SC.floor = {
       );
     }
     topRight();
-    if (this.pg < 0) skip(['plans', { set: ORDER()[0] }]);
+    if (this.pg < 0) skip(['plans', { set: FIRST() }]);
   }
 };
 function grad(x0, y0, x1, y1, c, a, b) {

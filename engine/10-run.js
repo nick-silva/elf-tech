@@ -408,6 +408,7 @@ const bare = p => {
 const RUN = (SC.play = { yaw: 0, pit: 0.3, dist: 9, keys: new Set(), p: V3(), v: V3() });
 Object.assign(RUN, {
   enter(a = {}) {
+    if (this.touch === undefined && matchMedia('(pointer: coarse)').matches) this.touch = true;
     place();
     this.keys.clear();
     this.stick = null;
@@ -516,6 +517,7 @@ Object.assign(RUN, {
     }
   },
   be(k) {
+    if (this.lift) SND.motor(0);
     this.ride = this.onBeast = false;
     this.lift = null;
     if (this.o) {
@@ -1499,7 +1501,7 @@ Object.assign(RUN, {
         h = L.length * 22 + 42;
       if (q[2] < 1) {
         const x = clamp(q[0] - w / 2, 10, W - w - 10),
-          y = clamp(q[1] - h - 12, tip && !wide ? 158 : 76, H - h - 200),
+          y = clamp(q[1] - h - 12, tip && (!wide || (x < W / 2 + 230 && x + w > W / 2 - 230)) ? 158 : 76, H - h - 200),
           tx = clamp(q[0], x + 20, x + w - 20);
         G2.fillStyle = '#fff';
         G2.beginPath();

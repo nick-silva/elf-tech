@@ -490,7 +490,7 @@ Object.assign(RUN, {
         Math.abs(x) > bench.R - 2 ||
         Math.abs(z) > bench.R - 2 ||
         railOff(x, z) < 2.75 ||
-        (z < -16 && Math.abs(x) < 8.8 && Math.abs(z + 20) < 4.3)
+        (z < -9 && z > -24.3 && Math.abs(x) < 8.8)
       )
         return null;
       const f = this.w.floor(x, z, top, true);
@@ -580,8 +580,7 @@ Object.assign(RUN, {
       side = (l.x - q.x) * c - (l.z - q.z) * s < 0 ? -1 : 1;
     let to = null;
     const free = (x, z) => {
-      if (Math.abs(x) > 60 || Math.abs(z) > 60 || railOff(x, z) < 2.7 || (z < -16 && Math.abs(x) < 8.8 && Math.abs(z + 20) < 4.3))
-        return null;
+      if (Math.abs(x) > 60 || Math.abs(z) > 60 || railOff(x, z) < 2.7 || (z < -9 && z > -24.3 && Math.abs(x) < 8.8)) return null;
       const f = this.w.floor(x, z, l.y + 1.9, true);
       return f > l.y - 1.6 &&
         this.fits(x, f + 0.02, z) &&

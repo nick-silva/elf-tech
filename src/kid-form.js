@@ -49,6 +49,8 @@ const REGIONS = [
   ['Australia', -27, 134],
   ['New Zealand', -41, 174]
 ];
+// The sets come from the engine (sets.js). One that isn't there any more counts as the first
+const setOf = id => SETS_LIST.find(s => s.id === id) || SETS_LIST[0];
 const LIMIT = { name: 20, label: 26, value: 16, santa: 240, ending: 160 };
 const andList = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 function suggest(k) {
@@ -59,13 +61,13 @@ function suggest(k) {
       ? `Keeping an eye on things is most of my job. I have noticed ${andList(seen)}.`
       : 'Keeping an eye on things is most of my job, and I like what I have seen from you.',
     ...(k.late ? ['About that list. It never reached my desk, and it does not matter one bit. I knew already.'] : []),
-    'My engineers need a builder who can follow a drawing and is not afraid of a big box of bricks. I told them I knew one.',
+    `My engineers need a builder who can follow a drawing and is not afraid of a big box of bricks. I told them I knew one. The first box on the bench is called ${setOf(k.set).name}.`,
     'Everything you build lives in here, inside Elf Tech, and it is yours. Go and meet my chief engineer. I will be back when you have finished.'
   ].map(s => s.slice(0, LIMIT.santa));
 }
 const ENDING = 'You built every bit of that yourself, and I watched the whole thing. Merry Christmas.';
 const newKid = () => {
-  const k = { name: '', badge: NOTICED.slice(0, 3).map(n => n.slice(0, 2)), late: false, santa: [], ending: ENDING };
+  const k = { name: '', set: SETS_LIST[0].id, badge: NOTICED.slice(0, 3).map(n => n.slice(0, 2)), late: false, santa: [], ending: ENDING };
   k.santa = suggest(k);
   return k;
 };
@@ -76,8 +78,9 @@ const FLAKE =
     .join('') +
   '</g></svg>';
 
-/** kidForm(kid) -> { root, parts: {who, badge, santa}, sight, check(), kid }. `kid` is changed as the person types. */
-function kidForm(kid) {
+/** kidForm(kid, started) -> { parts: {who, set, badge, santa}, sight, look(part), check(), value(), kid }. `kid` is changed as the person
+    types. Once the child has started building, the first set is past changing. */
+function kidForm(kid, started) {
   const id = 'f' + Math.random().toString(36).slice(2, 7),
     k = kid;
   let page = 0;
@@ -96,7 +99,10 @@ function kidForm(kid) {
   pic.append(nameB, scan);
   const said = el('p'),
     box = el('div', { className: 'santa' }, el('b', { textContent: 'Santa' }), said),
-    sight = el('aside', { className: 'sight' }, el('p', { className: 'cap', textContent: 'What they will see' }), pic, box);
+    big = el('img', { alt: '', width: 480, height: 400 }),
+    bigText = el('p'),
+    boxed = el('div', { className: 'first' }, big, bigText),
+    sight = el('aside', { className: 'sight' }, el('p', { className: 'cap', textContent: 'What they will see' }), pic, box, boxed);
   const look = () => {
     nameB.textContent = 'Welcome, ' + (k.name.trim() || 'builder');
     scan.replaceChildren(
@@ -135,6 +141,57 @@ function kidForm(kid) {
       name
     )
   );
+
+  // the first set
+  const picks = SETS_LIST.map(s => {
+    const r = el('input', {
+      type: 'radio',
+      name: id + '-set',
+      value: s.id,
+      checked: s === setOf(k.set),
+      onchange() {
+        // a sentence that was written by hand may name the set that was picked before
+        const was = setOf(k.set).name,
+          say = t => t.split(was).join(s.name).slice(0, LIMIT.santa);
+        for (const r in own) own[r] = say(own[r]);
+        if (fixed) k.santa = k.santa.map(say);
+        k.set = s.id;
+        if (fixed) words();
+        redo();
+        showSet();
+      }
+    });
+    return el(
+      'label',
+      {},
+      r,
+      el('img', { src: `../sets/${s.id}.webp`, alt: '', width: 480, height: 400, loading: 'lazy' }),
+      el('b', { textContent: s.name }),
+      el('small', { textContent: s.blurb })
+    );
+  });
+  const set = started
+    ? el('p', {
+        className: 'hint',
+        textContent: `Building has started, so the first set stays ${setOf(k.set).name}. Every other set is on the shelf in the workshop.`
+      })
+    : el(
+        'fieldset',
+        {},
+        el(
+          'legend',
+          {},
+          'Pick their first set',
+          el('small', { textContent: 'The blueprint and the first box will be this set. The others wait on the shelf, and they can swap at any time.' })
+        ),
+        el('div', { className: 'sets' }, ...picks)
+      );
+  const showSet = () => {
+    const s = setOf(k.set);
+    big.src = `../sets/${s.id}.webp`;
+    bigText.replaceChildren(el('b', { textContent: s.name }), `${s.pieces} pieces. ${s.blurb}`);
+  };
+  showSet();
 
   // badge
   const chips = el('div', { className: 'chips' }),
@@ -302,7 +359,7 @@ function kidForm(kid) {
     if (!k.name) return { part: 'who', text: 'Santa needs something to call them.', at: name };
     if (!/^[\p{L}\p{M}][\p{L}\p{M} '’.\-]*$/u.test(k.name))
       return { part: 'who', text: 'Use letters only for the name.', at: name };
-    if (/[\p{L}\p{M}\-]{2}\.\p{L}/u.test(k.name))
+    if (/[\p{L}\p{M}\-]{2}\.\p{L}|\.\p{L}{2}/u.test(k.name))
       return { part: 'who', text: 'Put a space after the full stop, or leave it out.', at: name };
     if ((ownL.value.trim() && !ownV.value.trim()) || (!ownL.value.trim() && ownV.value.trim()))
       return {
@@ -326,12 +383,18 @@ function kidForm(kid) {
   };
   const value = () => ({
     name: k.name.trim(),
+    set: setOf(k.set).id,
     badge: k.badge,
     late: k.late,
     santa: k.santa.map(v => v.trim()).filter(Boolean),
     ending: k.ending.trim()
   });
-  return { parts: { who, badge, santa }, sight, check, value, kid: k };
+  // which half of the picture goes with a question
+  const show = part => {
+    sight.classList.toggle('words', part === 'santa');
+    sight.classList.toggle('picked', part === 'set');
+  };
+  return { parts: { who, set, badge, santa }, sight, look: show, check, value, kid: k };
 }
 
 // a long random word, for keys and for telling a second try from a new request

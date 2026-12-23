@@ -6,7 +6,7 @@ Plain JavaScript in the browser and plain PHP on the server. Nothing to install,
 
 | Folder | What it holds |
 | --- | --- |
-| `engine/` | The 3D workshop. The files that start with `2` are the sets, with their words and steps, and the ones that start with `3` draw the pieces. `7-intro.js` is the opening, `8-build.js` the building, `9-play.js` free building, `10-run.js` play mode and `10b-roam.js` the creatures you can ride. The other `10` files are what one set adds to play mode, such as the fairground rides. `order.json` lists the order they load in. A new set always goes after the others there, because its place is part of the workshop codes |
+| `engine/` | The 3D workshop. The files that start with `2` are the sets, with their words and steps, and the ones that start with `3` draw the pieces. `7-intro.js` is the opening, `8-build.js` the building, `9-play.js` free building, `10-run.js` play mode and `10b-roam.js` the creatures you can ride. The other `10` files are what one set adds to play mode, such as the fairground rides. `order.json` lists the order they load in. A new set always goes after the others there, because its place is part of the workshop codes. It also needs a picture in `src/sets/`, 480 by 400, for the setup |
 | `src/config.js` | The words and settings around the engine, such as the elf's name |
 | `src/play.js` | Reads the child's link, fetches their setup and starts the engine |
 | `src/setup.*` | The setup wizard |
@@ -28,7 +28,7 @@ Plain JavaScript in the browser and plain PHP on the server. Nothing to install,
 
 ## What is stored
 
-Each family is one file in `data/`, with up to six children: first names or nicknames, badge lines, Santa's words, a rough part of the
+Each family is one file in `data/`, with up to six children: first names or nicknames, badge lines, Santa's words, the first set, a rough part of the
 world, build progress, the kind of device in use, and requests for new sets. Links and markup in the text are refused, and every page
 shows it as plain text.
 
@@ -47,7 +47,7 @@ the builds as well.
 | `test/limits.js` | The limits and the counts |
 | `test/mail.js` | The email, against a pretend mail server |
 | `test/office.js` | The grown-up's page, with a slow, silent or late server |
-| `test/play.js` | The children's links: no build is lost, moved or opened by the wrong child |
-| `test/setup.js` | The setup wizard |
+| `test/play.js` | The children's links: no build is lost, moved or opened by the wrong child. And the whole first visit, once for every set |
+| `test/setup.js` | The setup wizard, with the choice of a first set |
 
 The last three open the pages in a real Chrome. They need Node 22, and they are skipped if there is no Chrome.

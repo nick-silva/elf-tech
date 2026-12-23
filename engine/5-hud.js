@@ -126,7 +126,11 @@ function button(id, label, x, y, w, h, fn, o = {}) {
     el.id = 'b-' + id;
     el.addEventListener('click', e => {
       e.stopPropagation();
-      if (e.detail) el.blur();
+      if (e.detail) {
+        el.blur();
+        const q = el.getBoundingClientRect();
+        if (e.clientX < q.left - 12 || e.clientX > q.right + 12 || e.clientY < q.top - 12 || e.clientY > q.bottom + 12) return;
+      }
       SND.start();
       if (b.fn && !b.o.off && !wipeTo) {
         if (!b.o.quiet) SND.tap();
@@ -164,10 +168,12 @@ function button(id, label, x, y, w, h, fn, o = {}) {
   b.fn = fn;
   b.o = o;
   b.seen = NOW;
-  const key = [x | 0, y | 0, w | 0, h | 0, label, !!o.off].join();
+  const key = [x | 0, y | 0, w | 0, h | 0, label, !!o.off, Z].join(),
+    px = clamp((40 / Z - w) / 2, 0, 4),
+    py = clamp((40 / Z - h) / 2, 0, id === 'sound' || id === 'skip' ? 20 : 4);
   if (b.key !== key) {
     b.key = key;
-    b.el.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+    b.el.style.cssText = `left:${x - px}px;top:${y - py}px;width:${w + px * 2}px;height:${h + py * 2}px`;
     b.el.setAttribute('aria-label', o.aria || label);
     b.el.disabled = !!o.off;
   }

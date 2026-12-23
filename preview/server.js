@@ -31,7 +31,8 @@ const PRETEND = (() => {
     if (!badge.length) no(422, 'badge');
     const santa = (k.santa || []).map(s => line(s, 240) || no(422, 'santa'));
     if (!santa.length || santa.length > 5) no(422, 'santa');
-    return { name, badge, late: k.late === true, santa, ending: line(k.ending, 160) || no(422, 'ending'), link: word(22) };
+    if (k.set != null && !/^[a-z][a-z0-9-]{0,23}$/.test(k.set)) no(422, 'set');
+    return { ...(k.set == null ? {} : { set: k.set }), name, badge, late: k.late === true, santa, ending: line(k.ending, 160) || no(422, 'ending'), link: word(22) };
   };
   const plain = kids => Object.fromEntries(Object.entries(kids).map(([k, { link, ...v }]) => [k, v]));
   const place = m =>
@@ -142,7 +143,7 @@ const PRETEND = (() => {
           return { ok: true, gone: true };
         case 'save-kid': {
           const l = f.kids[k].link;
-          f.kids[k] = { ...kid(b.setup), link: l };
+          f.kids[k] = { ...(f.kids[k].set ? { set: f.kids[k].set } : {}), ...kid(b.setup), link: l };
           break;
         }
         case 'add-kid':

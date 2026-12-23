@@ -85,9 +85,13 @@ function line(mixed $v, int $max): ?string {
 function kidName(mixed $v): ?string {
     $v = line($v, 20);
     // a full stop inside a word would make a web address of it, and the name is in the subject of the mail. "J.J." is fine
-    return $v !== null && preg_match("/^[\\p{L}\\p{M}][\\p{L}\\p{M} '’.\\-]*$/u", $v) && !preg_match('/[\p{L}\p{M}\-]{2}\.\p{L}/u', $v)
+    return $v !== null && preg_match("/^[\\p{L}\\p{M}][\\p{L}\\p{M} '’.\\-]*$/u", $v) && !preg_match('/[\p{L}\p{M}\-]{2}\.\p{L}|\.\p{L}{2}/u', $v)
         ? $v
         : null;
+}
+
+function setId(mixed $v): bool {
+    return is_string($v) && preg_match('/^[a-z][a-z0-9-]{0,23}$/D', $v);
 }
 
 /** A kid's setup, checked field by field. Anything not named here is dropped. */
@@ -113,7 +117,11 @@ function kid(mixed $k): array {
     if (!$santa || count($santa) > 5) {
         no(422, 'santa');
     }
-    return [
+    $set = $k['set'] ?? null; // the set they start with. A page from before there was a choice sends none
+    if ($set !== null && !setId($set)) {
+        no(422, 'set');
+    }
+    return ($set === null ? [] : ['set' => $set]) + [
         'name' => $name,
         'badge' => $badge,
         'late' => ($k['late'] ?? false) === true,
@@ -132,7 +140,7 @@ function whole(mixed $v, int $max): ?int {
     return is_int($v) && $v >= 0 && $v <= $max ? $v : null;
 }
 function place(array $m): ?array {
-    if (!is_string($m['set'] ?? null) || !preg_match('/^[a-z][a-z0-9-]{0,23}$/', $m['set'])) {
+    if (!setId($m['set'] ?? null)) {
         return null;
     }
     $step = whole($m['step'] ?? null, 999);
@@ -393,7 +401,7 @@ switch ($_GET['do'] ?? '') {
                 switch ($act) {
                     case 'save-kid':
                         $k ?? no(404, 'kid');
-                        $f['kids'][$k] = kid($in['setup'] ?? null) + ['rev' => $f['kids'][$k]['rev']];
+                        $f['kids'][$k] = kid($in['setup'] ?? null) + array_intersect_key($f['kids'][$k], ['rev' => 1, 'set' => 1]);
                         break;
                     case 'add-kid':
                         $once = $in['once'] ?? null; // the same child sent twice, after a lost answer, is added once

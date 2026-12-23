@@ -109,14 +109,16 @@
     }
   };
   $('edit-no').onclick = () => $('edit').close();
+  // the sets a child has begun. Before that, the first one can still be changed
+  const startedWith = k => Object.values(data.progress[k] || {}).some(g => g.step > 0 || g.done);
   function edit(k) {
     const v = k ? structuredClone(data.kids[k]) : newKid();
-    editing = { k, f: kidForm(v), once: k ? undefined : secretWord(16) };
+    editing = { k, f: kidForm(v, k && startedWith(k)), once: k ? undefined : secretWord(16) };
     $('edit-yes').disabled = false;
     const p = editing.f.parts;
     $('edit-title').textContent = k ? `Setup for ${v.name}` : 'Add another child';
     $('edit-bad').textContent = '';
-    $('edit-parts').replaceChildren(p.who, p.badge, p.santa);
+    $('edit-parts').replaceChildren(p.who, p.set, p.badge, p.santa);
     $('edit-see').replaceChildren(editing.f.sight);
     $('edit').showModal();
     $('edit').scrollTop = 0;
@@ -205,7 +207,7 @@
     // the two boxes follow the child, until somebody picks something in them
     c.follow = v => {
       if (c.picked || c.set === document.activeElement || c.step === document.activeElement || !changed(c.step, [v.player, v.set, v.step])) return;
-      c.set.value = SETS_LIST.some(s => s.id === v.set) ? v.set : SETS_LIST[0].id;
+      c.set.value = setOf(v.set || (data.kids[v.player] || {}).set).id;
       fillSteps(c.step, c.set.value, v.step);
     };
     c.set.onchange = () => {

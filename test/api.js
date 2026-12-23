@@ -236,7 +236,7 @@ const test = async (name, f) => {
     A = a;
   });
   await test('names and words: no web addresses in a name, and joined emoji stay whole', async () => {
-    for (const [name, code] of [['evil.com', 422], ['my-site.example', 422], ['J.J.', 200], ['St. John', 200], ['Zoë', 200]])
+    for (const [name, code] of [['evil.com', 422], ['x.com', 422], ['my-site.example', 422], ['J.J.', 200], ['St. John', 200], ['Zoë', 200]])
       assert.equal((await call('office', { key: A.office, act: 'save-kid', kid: 'k1', setup: kid(name) })).code, code, name);
     const o = await call('office', { key: A.office, act: 'save-kid', kid: 'k1', setup: kid('Ada', { santa: ['Hi 👩‍🚀!'] }) });
     assert.equal(o.kids.k1.santa[0], 'Hi 👩‍🚀!');

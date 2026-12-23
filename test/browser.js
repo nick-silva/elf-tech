@@ -89,6 +89,9 @@ const post = async (what, body) =>
     })
   ).json();
 
+// setting up many families in one go would run into the limits on that
+const patience = () => fs.rmSync(dir + '/data/slow', { recursive: true, force: true });
+
 const errors = [];
 /** Starts everything and gives back page(url, size): a new tab with run(code), until(code), go(url) and close(). */
 async function start() {
@@ -154,4 +157,4 @@ async function start() {
   };
   return page;
 }
-module.exports = { net, dir, base, nap, kid, post, errors, start };
+module.exports = { net, dir, base, nap, kid, post, patience, errors, start };

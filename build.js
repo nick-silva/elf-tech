@@ -28,11 +28,20 @@ put(
     JSON.stringify(
       Object.values(sets).map(s => {
         const bags = s.bags().map(b => b.steps.length);
-        return { id: s.id, name: s.name, bags, steps: bags.reduce((p, q) => p + q, 0) };
+        return {
+          id: s.id,
+          name: s.name,
+          blurb: s.blurb,
+          pieces: s.bags().reduce((n, b) => n + b.steps.reduce((m, v) => m + v.parts.length, 0), 0),
+          bags,
+          steps: bags.reduce((p, q) => p + q, 0)
+        };
       })
     ) +
     ';\n'
 );
+// a picture of each, for picking a first set. A new set needs one too
+for (const id of Object.keys(sets)) put(`sets/${id}.webp`, fs.readFileSync(at('src', 'sets', id + '.webp')));
 const csp = preview
   ? ''
   : `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">`;

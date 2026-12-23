@@ -1,7 +1,7 @@
 // node test/setup.js   Goes through the setup wizard in a real Chrome. See browser.js for what it needs.
 const fs = require('fs'),
   assert = require('assert'),
-  { net, dir, base, nap, errors, start } = require('./browser.js');
+  { net, dir, base, nap, post, errors, start } = require('./browser.js');
 let n = 0,
   bad = 0,
   p = null;
@@ -40,6 +40,7 @@ const test = async (name, f) => {
   await test('a space after the name stays out of Santa’s greeting', async () => {
     await open();
     await type('#form input', 0, 'Maple ');
+    await next('Which set');
     await next('What has');
     await next('What does');
     assert.match(await box(0), /^Hello, Maple\. Santa/);
@@ -47,13 +48,16 @@ const test = async (name, f) => {
   await test('correcting the name or the badge also corrects Santa’s other words, and keeps the ones that were changed', async () => {
     await open();
     await type('#form input', 0, 'Mapel');
+    await next('Which set');
     await next('What has');
     await next('What does');
     await type('#form textarea', 2, 'I need a builder who hums.');
     await p.press('#back');
     await p.run(`document.querySelector('#form input[type=checkbox]').click()`); // the list was late, which adds a line
     await p.press('#back');
+    await p.press('#back');
     await type('#form input', 0, 'Maple');
+    await next('Which set');
     await next('What has');
     await next('What does');
     assert.match(await box(0), /^Hello, Maple\./);
@@ -63,6 +67,7 @@ const test = async (name, f) => {
   await test('a badge line of their own may be named like one of the buttons', async () => {
     await open();
     await type('#form input', 0, 'Maple');
+    await next('Which set');
     await next('What has');
     await p.press('.chips button[aria-pressed=true]');
     for (const t of ['R', 'Reading']) await type('#form .pair input', 0, t);
@@ -73,9 +78,41 @@ const test = async (name, f) => {
       'Reading'
     ]);
   });
+  await test('the first set is picked from pictures of all of them, and Santa’s words follow the pick', async () => {
+    await open([390, 700]);
+    await type('#form input', 0, 'Maple');
+    await next('Which set');
+    const list = await p.run(`SETS_LIST.map(s => [s.id, s.name])`),
+      pick = id => p.run(`document.querySelector('#form input[value=${id}]').click()`),
+      last = list[list.length - 1];
+    assert.equal(await p.run(`document.querySelectorAll('#form input[type=radio]').length`), list.length);
+    assert.equal(await p.run(`document.querySelector('#form input:checked').value`), list[0][0]);
+    await p.run(`document.querySelectorAll('#form img').forEach(i => (i.loading = 'eager'))`);
+    await p.until(`[...document.querySelectorAll('#form img')].every(i => i.complete && i.naturalWidth === 480)`);
+    assert(await p.run(`document.documentElement.scrollWidth <= innerWidth`), 'too wide for a phone');
+    await pick('skyguard');
+    await next('What has');
+    await next('What does');
+    assert.match(await box(2), /Skyguard Tower/);
+    await type('#form textarea', 2, 'Skyguard Tower is waiting. Bring cocoa.');
+    await p.press('#back');
+    await p.press('#back');
+    await pick(last[0]);
+    await next('What has');
+    await next('What does');
+    assert.equal(await box(2), last[1] + ' is waiting. Bring cocoa.');
+    await p.press('#next');
+    await p.until(on('review'));
+    assert(await p.run(`document.getElementById('list').textContent.includes(${JSON.stringify('First set: ' + last[1])})`));
+    await p.press('#make');
+    await p.until(on('done'));
+    const key = await p.run(`document.querySelector('#plays .addr').textContent.split('#')[1]`);
+    assert.equal(Object.values((await post('family', { key })).kids)[0].set, last[0]);
+  });
   await test('when the answer to Finish gets lost, trying again makes one family, and leaving asks first', async () => {
     await open();
     await type('#form input', 0, 'Maple');
+    await next('Which set');
     await next('What has');
     await next('What does');
     await p.press('#next');

@@ -231,6 +231,83 @@ button[aria-pressed='true'] {
 .nav {
   margin-top: 26px;
 }
+/* the sets to pick from. Each is a real radio button with a picture on it */
+.sets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 44%), 1fr));
+  gap: 10px;
+}
+.sets label {
+  position: relative;
+  margin: 0;
+  background: var(--blue);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  touch-action: manipulation;
+}
+.sets input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sets img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #0b2f7e;
+}
+.sets b {
+  font-size: 19px;
+  line-height: 1.1;
+  padding: 9px 10px 0;
+}
+.sets small {
+  padding: 3px 10px 10px;
+  margin: 0;
+  font-size: 16px;
+}
+.sets label:has(:checked) {
+  background: #fff;
+  color: var(--deep);
+  border-color: #fff;
+}
+.sets label:has(:checked) small {
+  color: var(--deep);
+}
+.sets label:has(:focus-visible) {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.first {
+  display: none;
+}
+.first img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.first p {
+  margin: 14px 0 0;
+}
+.first b {
+  display: block;
+  font-size: 30px;
+  line-height: 1.05;
+  margin-bottom: 6px;
+}
+.sight.picked .first {
+  display: block;
+}
+.sight.picked .badge,
+.sight.picked .santa {
+  display: none;
+}
 /* what the kid will see */
 .sight {
   background: linear-gradient(#0b2f7e, #1c62cc);
@@ -433,6 +510,9 @@ dialog.ask {
   }
 }
 @media (max-width: 899px) {
+  .sight.picked {
+    display: none;
+  }
   .sight.words .badge {
     display: none;
   }

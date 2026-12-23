@@ -619,6 +619,7 @@ Object.assign(SHIP, {
   letGo() {
     const R = RUN;
     R.ride = false;
+    R.yaw += 0.35;
     R.v.set(0, 0, 0);
     R.air = R.jumps = 0;
     R.stuck = null;

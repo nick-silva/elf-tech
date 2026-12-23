@@ -5,7 +5,7 @@ let asker = null; // whose request is being sent. One that waited for the line g
 const CONFIG = {
   guide: 'Juniper Volt', // the elf engineer who talks them through it
   guideJob: 'Chief Fabrication Engineer',
-  players: FAMILY.players, // { k1: { name, scan, list?, welcome, santa: [...], ending } }
+  players: FAMILY.players, // { k1: { name, scan, list?, welcome, santa: [...], ending, set? } }
   first: FAMILY.first,
   saveKey: 'elf-tech-' + FAMILY.id, // where this family's progress is kept on this device
   // The engineer, right after Santa.
