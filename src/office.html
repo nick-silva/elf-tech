@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Workshop office</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#0a2a70">
+@@CSP@@
+<link rel="icon" href="../icon.svg"><link rel="stylesheet" href="../fonts.css"><link rel="stylesheet" href="../family.css"></head><body><main>
+<div id="shut"><h1>Workshop office</h1><p id="shut-why">Opening the office.</p><button type="button" id="retry" hidden>Try again</button></div>
+<div id="desk" hidden><h1>Workshop office</h1><p id="line" role="status"></p><p class="bad" id="bad" role="alert"></p>
+<div id="screens"></div><p id="none">No screen is on the site yet. Open a kid’s play link and it shows up here within a few seconds.</p>
+<section><h2>Kids</h2><div class="keys" id="kids"></div><button type="button" id="add">Add another kid</button></section>
+<section><h2>Where each build stands</h2><div id="progress"></div></section>
+<section><h2>Sets they have asked for</h2><ul class="asks" id="asks"></ul><p id="noasks">Nothing yet. After a set is finished, they can send a request from the drawing office.</p><button type="button" id="clear" hidden>Clear the requests</button></section>
+<section><h2>This setup</h2><label for="region">Where the signal starts<span id="region-at"></span></label>
+<div class="row"><button type="button" id="rekey">Replace the office link</button><button type="button" id="wipe">Delete everything</button></div><p id="keep-note"></p></section></div>
+</main><dialog id="edit" aria-labelledby="edit-title"><form id="edit-form" class="split"><div><h2 id="edit-title"></h2><div id="edit-parts" style="margin-top:16px"></div><p class="bad" id="edit-bad" role="alert"></p><div class="row"><button class="go">Save</button><button type="button" class="plain" id="edit-no">Cancel</button></div></div><div id="edit-see"></div></form></dialog>
+<dialog id="sure" class="ask" aria-labelledby="sure-title"><h2 id="sure-title"></h2><p id="sure-text"></p><div id="sure-link"></div><div class="row"><button type="button" class="go" id="sure-yes"></button><button type="button" class="plain" id="sure-no">Cancel</button></div></dialog>
+<script src="../qrcode.js"></script><script src="../api.js"></script><script src="../kid-form.js"></script><script src="../sets.js"></script><script src="office.js"></script></body></html>

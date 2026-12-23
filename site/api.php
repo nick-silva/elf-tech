@@ -1,0 +1,205 @@
+<?php
+// Elf Tech server for ordinary web hosting: PHP 8, no database, no accounts, no cookies.
+// Every call is POST api.php?do=NAME with a JSON body, and every answer is JSON with "ok".
+//
+// A family is one small file in the data folder. Two kinds of secret open it:
+//   play key    FAMILY.KID.SECRET   opens the workshop for one kid. Worked out from the server's own secret, never stored.
+//   office key  FAMILY.SECRET       opens the parent's page. Only its hash is stored, so a lost one can't be looked up.
+// Both travel in the part of a link after the #, which browsers do not send, so they stay out of the web server's logs.
+declare(strict_types=1);
+require __DIR__ . '/store.php';
+
+const MAX_BODY = 16384;
+const MAX_KIDS = 6;
+const MAX_DEVICES = 12;
+const MAX_ASKS = 40;
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+header('X-Robots-Tag: noindex, nofollow');
+
+set_exception_handler(function (Throwable $e) { error_log('elf-tech: ' . $e->getMessage()); http_response_code(500); echo '{"ok":false,"why":"storage"}'; });
+ini_set('display_errors', '0');
+
+function answer(array $a, int $code = 200): never { http_response_code($code); echo json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+function no(int $code, string $why): never { answer(['ok' => false, 'why' => $why], $code); }
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') no(405, 'post only');
+// only this site's own pages may call
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+if ($origin !== '') {
+    $o = parse_url($origin); $host = strtolower($o['host'] ?? '') . (isset($o['port']) ? ':' . $o['port'] : '');
+    if ($host !== strtolower($_SERVER['HTTP_HOST'] ?? '')) no(403, 'elsewhere');
+}
+if (!str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')) no(415, 'json only');
+$raw = file_get_contents('php://input', false, null, 0, MAX_BODY + 1);
+if (strlen($raw) > MAX_BODY) no(413, 'too long');
+$in = json_decode($raw, true, 12);
+if (!is_array($in)) no(400, 'not json');
+
+$config = is_file(__DIR__ . '/config.php') ? require __DIR__ . '/config.php' : [];
+$store = new Store($config['data'] ?? __DIR__ . '/data', max(1, (int) ($config['keep_days'] ?? 180)));
+
+// ---- tidy input ---------------------------------------------------------------------------------------------------
+/** One line of ordinary text, or null when it is empty, too long or holds something that doesn't belong. */
+function line(mixed $v, int $max): ?string {
+    if (!is_string($v) || !mb_check_encoding($v, 'UTF-8')) return null;
+    $v = trim(preg_replace('/[\p{Z}\s]+/u', ' ', preg_replace('/\p{C}/u', ' ', $v)));
+    if ($v === '' || mb_strlen($v) > $max || preg_match('~https?:|www\.|[@<>{}]~i', $v)) return null;
+    return $v;
+}
+function kidName(mixed $v): ?string { $v = line($v, 20); return $v !== null && preg_match("/^[\\p{L}\\p{M}][\\p{L}\\p{M} '’.\\-]*$/u", $v) ? $v : null; }
+
+/** A kid's setup, checked field by field. Anything not named here is dropped. */
+function kid(mixed $k): array {
+    if (!is_array($k)) no(422, 'kid');
+    $name = kidName($k['name'] ?? null) ?? no(422, 'name');
+    $badge = [];
+    foreach (is_array($k['badge'] ?? null) ? array_slice($k['badge'], 0, 3) : [] as $b) {
+        if (!is_array($b)) no(422, 'badge');
+        $badge[] = [line($b[0] ?? null, 26) ?? no(422, 'badge'), line($b[1] ?? null, 16) ?? no(422, 'badge')];
+    }
+    if (!$badge) no(422, 'badge');
+    $santa = [];
+    foreach (is_array($k['santa'] ?? null) ? $k['santa'] : [] as $s) $santa[] = line($s, 240) ?? no(422, 'santa');
+    if (!$santa || count($santa) > 5) no(422, 'santa');
+    return ['name' => $name, 'badge' => $badge, 'late' => ($k['late'] ?? false) === true, 'santa' => $santa, 'ending' => line($k['ending'] ?? null, 160) ?? no(422, 'ending')];
+}
+/** Where the signal starts, as a whole-number spot from the site's own list of regions. */
+function start(mixed $s): array {
+    if (!is_array($s) || !is_int($s[0] ?? null) || !is_int($s[1] ?? null) || abs($s[0]) > 70 || abs($s[1]) > 180) no(422, 'start');
+    return [$s[0], $s[1]];
+}
+function whole(mixed $v, int $max): ?int { return is_int($v) && $v >= 0 && $v <= $max ? $v : null; }
+function place(array $m): ?array {
+    if (!is_string($m['set'] ?? null) || !preg_match('/^[a-z][a-z0-9-]{0,23}$/', $m['set'])) return null;
+    $step = whole($m['step'] ?? null, 999);
+    return $step === null ? null : ['set' => $m['set'], 'step' => $step, 'done' => ($m['done'] ?? false) === true];
+}
+
+// ---- keys ---------------------------------------------------------------------------------------------------------
+function playKey(Store $s, string $id, string $kid, int $rev): string { return "$id.$kid." . substr($s->sign("play|$id|$kid|$rev"), 0, 22); }
+
+/** Opens the family that a play key belongs to: [family id, kid]. Stops the call when the key is wrong. */
+function byPlayKey(Store $s, array $in): array {
+    $k = $in['key'] ?? null;
+    $s->slowDown('wrong', 30, 600);
+    if (is_string($k) && preg_match('/^([a-z0-9]{12})\.(k\d{1,3})\.([a-z0-9]{22})$/', $k, $m) && ($f = $s->read($m[1])) && isset($f['kids'][$m[2]])
+        && hash_equals(playKey($s, $m[1], $m[2], $f['kids'][$m[2]]['rev']), $k)) return [$m[1], $m[2]];
+    $s->count('wrong', 600); no(404, 'key');
+}
+function byOfficeKey(Store $s, array $in): string {
+    $k = $in['key'] ?? null;
+    $s->slowDown('wrong', 30, 600);
+    if (is_string($k) && preg_match('/^([a-z0-9]{12})\.([a-z0-9]{26})$/', $k, $m) && ($f = $s->read($m[1])) && hash_equals($f['office'], hash('sha256', $m[2]))) return $m[1];
+    $s->count('wrong', 600); no(404, 'key');
+}
+function plain(array $kids): array { return array_map(fn($k) => array_diff_key($k, ['rev' => 1]), $kids); }
+
+/** Everything the parent's page shows. */
+function office(Store $s, string $id, array $f): array {
+    $now = time(); $links = [];
+    foreach ($f['kids'] as $k => $v) $links[$k] = playKey($s, $id, $k, $v['rev']);
+    $devices = [];
+    foreach ($f['devices'] as $d => $v) $devices[] = ['device' => (string) $d, 'ago' => $now - $v['seen']] + array_diff_key($v, ['seen' => 1]);
+    usort($devices, fn($a, $b) => $a['ago'] <=> $b['ago']);
+    return ['ok' => true, 'kids' => (object) plain($f['kids']), 'links' => (object) $links, 'start' => $f['start'], 'devices' => $devices,
+        'progress' => (object) $f['progress'], 'asks' => array_reverse($f['asks']), 'keep' => $s->keepDays];
+}
+
+// ---- calls --------------------------------------------------------------------------------------------------------
+switch ($_GET['do'] ?? '') {
+
+case 'open':        // the wizard asks whether the invite code is right before anyone types a page of text
+case 'create':
+    $code = trim((string) ($config['invite'] ?? ''));
+    if ($code === '') no(403, 'closed');
+    $store->slowDown('invite', 10, 900);
+    if (!is_string($in['invite'] ?? null) || !hash_equals(mb_strtolower($code), mb_strtolower(trim($in['invite'])))) { $store->count('invite', 900); no(403, 'invite'); }
+    if ($_GET['do'] === 'open') answer(['ok' => true]);
+    $store->slowDown('create', 10, 86400);
+    $list = $in['kids'] ?? null;
+    if (!is_array($list) || !$list || count($list) > MAX_KIDS) no(422, 'kids');
+    $kids = []; $n = 0;
+    foreach (array_values($list) as $k) $kids['k' . ++$n] = kid($k) + ['rev' => 1];
+    $start = start($in['start'] ?? null);
+    $secret = Store::word(26);
+    $f = ['office' => hash('sha256', $secret), 'start' => $start, 'kids' => $kids, 'made' => $n, 'order' => 0, 'devices' => [], 'progress' => [], 'asks' => []];
+    $store->count('create', 86400);
+    $id = $store->create($f, (int) ($config['max_families'] ?? 200)) ?? no(507, 'full');
+    answer(office($store, $id, $f) + ['office' => "$id.$secret"]);
+
+case 'family':      // what the workshop needs to greet a kid
+    [$id, $me] = byPlayKey($store, $in);
+    $f = $store->read($id) ?? no(404, 'key');
+    answer(['ok' => true, 'id' => $id, 'first' => $me, 'start' => $f['start'], 'kids' => (object) plain($f['kids'])]);
+
+case 'hello':       // a screen says where it is, and picks up anything the parent asked for
+    [$id, $me] = byPlayKey($store, $in);
+    $d = $in['device'] ?? '';
+    if (!is_string($d) || !preg_match('/^[a-z0-9]{8,32}$/', $d)) no(400, 'device');
+    answer($store->change($id, function (array &$f) use ($in, $d, $me) {
+        $v = $f['devices'][$d] ?? ['order' => null];
+        $v['label'] = line($in['label'] ?? null, 24) ?? 'A screen';
+        $v['where'] = line($in['where'] ?? null, 32) ?? '';
+        $v['seen'] = time();
+        $p = $in['player'] ?? null; $v['player'] = is_string($p) && isset($f['kids'][$p]) ? $p : $me;
+        if ($v['order'] && whole($in['done_order'] ?? null, PHP_INT_MAX) === $v['order']['id']) $v['order'] = null;
+        if (!$v['order'] && ($at = place($in))) { $v = array_merge($v, $at); $f['progress'][$v['player']][$at['set']] = $at; $f['progress'][$v['player']] = array_slice($f['progress'][$v['player']], -12, null, true); }
+        $f['devices'][$d] = $v;
+        if (count($f['devices']) > MAX_DEVICES) { uasort($f['devices'], fn($a, $b) => $b['seen'] <=> $a['seen']); $f['devices'] = array_slice($f['devices'], 0, MAX_DEVICES, true); }
+        return ['ok' => true, 'default' => $me, 'order' => $v['order']];
+    }) ?? no(404, 'key'));
+
+case 'ask':         // "please consider this set next"
+    [$id, $me] = byPlayKey($store, $in);
+    $store->slowDown('ask', 30, 3600);
+    $text = line($in['text'] ?? null, 400) ?? no(422, 'text');
+    $store->count('ask', 3600);
+    answer($store->change($id, function (array &$f) use ($text, $in, $me) {
+        $p = $in['player'] ?? null;
+        $f['asks'][] = ['day' => gmdate('Y-m-d'), 'kid' => is_string($p) && isset($f['kids'][$p]) ? $p : $me, 'text' => $text];
+        $f['asks'] = array_slice($f['asks'], -MAX_ASKS);
+        return ['ok' => true];
+    }) ?? no(404, 'key'));
+
+case 'office':      // the parent's page: look, or change one thing
+    $id = byOfficeKey($store, $in);
+    $act = $in['act'] ?? 'look';
+    if ($act === 'look') { $f = $store->read($id) ?? no(404, 'key'); answer(office($store, $id, $f)); }
+    if ($act === 'delete') { $store->delete($id); answer(['ok' => true, 'gone' => true]); }
+    $new = null;
+    $out = $store->change($id, function (array &$f) use ($store, $id, $in, $act, &$new) {
+        $k = is_string($in['kid'] ?? null) && isset($f['kids'][$in['kid']]) ? $in['kid'] : null;
+        $d = is_string($in['device'] ?? null) && isset($f['devices'][$in['device']]) ? $in['device'] : null;
+        switch ($act) {
+        case 'save-kid': $k ?? no(404, 'kid'); $f['kids'][$k] = kid($in['setup'] ?? null) + ['rev' => $f['kids'][$k]['rev']]; break;
+        case 'add-kid': if (count($f['kids']) >= MAX_KIDS || $f['made'] >= 999) no(422, 'kids'); $f['kids']['k' . ++$f['made']] = kid($in['setup'] ?? null) + ['rev' => 1]; break;
+        case 'drop-kid':
+            $k ?? no(404, 'kid'); if (count($f['kids']) < 2) no(422, 'last');
+            unset($f['kids'][$k], $f['progress'][$k]); $f['asks'] = array_values(array_filter($f['asks'], fn($a) => $a['kid'] !== $k));
+            $f['devices'] = array_filter($f['devices'], fn($v) => $v['player'] !== $k); break;
+        case 'new-link': $k ?? no(404, 'kid'); $f['kids'][$k]['rev']++; break;
+        case 'new-office': $new = Store::word(26); $f['office'] = hash('sha256', $new); break;
+        case 'start': $f['start'] = start($in['start'] ?? null); break;
+        case 'clear-asks': $f['asks'] = []; break;
+        case 'forget': $d ?? no(404, 'device'); unset($f['devices'][$d]); break;
+        case 'cancel': $d ?? no(404, 'device'); $f['devices'][$d]['order'] = null; break;
+        case 'order':
+            $d ?? no(404, 'device'); $o = [];
+            if ($k) $o['player'] = $k;
+            if ($at = place($in)) $o += ['set' => $at['set'], 'step' => $at['step']];
+            if (!$o) no(422, 'order');
+            $old = $f['devices'][$d]['order'] ?? [];                       // a second order before the first arrives adds to it
+            if ($old && (!$k || $k === ($old['player'] ?? $k))) $o += array_diff_key($old, ['id' => 1]);
+            $f['devices'][$d]['order'] = $o + ['id' => ++$f['order']]; break;
+        default: no(400, 'act');
+        }
+        return office($store, $id, $f);
+    }) ?? no(404, 'key');
+    answer($new ? $out + ['office' => "$id.$new"] : $out);
+
+default: no(404, 'call');
+}

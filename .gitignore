@@ -1,0 +1,9 @@
+# built by node build.js
+dist/
+preview-dist/
+# stays on the server or on your own computer, never in here
+config.php
+data/
+private-words.txt
+.env*
+node_modules/

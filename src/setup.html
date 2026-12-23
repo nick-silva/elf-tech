@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Set up Elf Tech</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#0a2a70">
+@@CSP@@
+<link rel="icon" href="../icon.svg"><link rel="stylesheet" href="../fonts.css"><link rel="stylesheet" href="../family.css"></head><body><main>
+<div id="open" hidden><form id="open-form" class="split"><div><h1>Set up Elf Tech for your kids</h1><p>Santa’s engineers have a workshop under the North Pole, and it runs in a web browser. Your kid connects, passes the badge check, hears from Santa, then builds a big 3D brick set piece by piece.</p>
+<label for="code">Invite code<small>From the person who sent you here</small><input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="60"></label><p class="bad" id="code-bad" role="alert"></p><button class="go">Start</button></div>
+<div class="sight" id="poster" aria-hidden="true"><img src="../set.webp" alt="" width="900" height="753"></div></form></div>
+<div id="ask-step" hidden><form id="ask-form"><ol class="steps" id="steps" role="img"></ol><div class="split"><div><h1 id="step-title"></h1><div id="form" style="margin-top:18px"></div><p class="bad" id="step-bad" role="alert"></p><div class="row nav"><button class="go" id="next">Next</button><button type="button" class="plain" id="back">Back</button></div></div><div id="see"></div></div></form></div>
+<div id="review" hidden><h1>Ready to go?</h1><div id="list" style="margin:16px 0 20px"></div><button type="button" id="more">Add another kid</button>
+<p style="margin-top:26px"><b>What this site keeps:</b> the names and words above, how far each build has got and on what kind of device, and any requests they send. It never asks for an email address, a birthday or a photo. You can delete all of it at any time, and it goes by itself after 180 days without a visit.</p>
+<p class="bad" id="make-bad" role="alert"></p><button type="button" class="go" id="make">Make the links</button></div>
+<div id="done" hidden><h1>The workshop is open</h1><div class="keep"><h2>Keep this one to yourself</h2><p>This is your office. From there you can see how the build is going, change Santa’s words, move a build or delete everything. It is shown only once and can’t be looked up later, so save it now.</p><div id="office-link"></div></div>
+<h2>For the kids</h2><p>Each kid has their own link. Print the code, or send the link to the device they will play on. Anyone with the link can play as that kid.</p><div class="keys" id="plays"></div></div>
+</main><script src="../qrcode.js"></script><script src="../api.js"></script><script src="../kid-form.js"></script><script src="setup.js"></script></body></html>

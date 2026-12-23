@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Elf Tech</title>
+<meta name="claude:search" content="Elf Tech is an animated North Pole workshop site for a child. Connect to Santa's server, ride a lift to the print floor, inspect a blueprint, watch it print, then open a box, tip out twelve bags and build a 3D brick pyramid with a golden scorpion, step by step. Blueprint blue, candy red and white. Also: virtual brick building game, Christmas present website.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0a2a70">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231450b8'/%3E%3Cpath d='M16 4v24M5.6 10l20.8 12M26.4 10L5.6 22' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+@@FONTS@@
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0a2a70;color:#fff;font:500 18px/1.4 "Saira Condensed","Arial Narrow",sans-serif;overscroll-behavior:none}
+canvas,#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{pointer-events:none}
+#stage{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#buttons{position:fixed;left:0;top:0;transform-origin:0 0;z-index:4}
+#buttons button{position:absolute;padding:0;border:0;background:none;color:transparent;font-size:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#b-scan,#b-turbo{touch-action:none!important;-webkit-touch-callout:none}
+#buttons button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#buttons button:disabled{cursor:default;pointer-events:none}
+[hidden]{display:none!important}
+#live{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#code-field,#ask input,#ask textarea{background:#fff;color:#0a2a70;border:0;border-radius:4px;padding:10px 14px;font:500 20px "Saira Condensed","Arial Narrow",sans-serif}
+#code-field{position:absolute;z-index:5;font-size:24px}
+#ask{position:fixed;inset:0;z-index:6;overflow:auto;background:#0b2f7e;padding:20px max(16px,calc(50vw - 300px)) 32px}
+#ask h1{font-size:38px;line-height:1.05;margin:8px 56px 10px 0;font-weight:700}
+#ask p{margin:0 0 18px;font-size:19px;color:#cfe6ff}
+#ask p b{color:#fff}
+#ask label{display:block;margin:0 0 16px;font-size:19px}
+#ask input,#ask textarea{display:block;width:100%;margin-top:6px}
+#ask textarea{height:110px;resize:none}
+#ask button{min-height:56px;padding:0 24px;border:0;font:700 22px "Saira Condensed","Arial Narrow",sans-serif;color:#fff;background:#f23c30;cursor:pointer;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+#ask button.quiet{background:#2566c8}
+#ask button:focus-visible,#ask input:focus-visible,#ask textarea:focus-visible,#code-field:focus-visible{outline:3px solid #ffc94a;outline-offset:2px}
+#ask #ask-left{margin:-8px 0 16px;font-size:16px}
+#ask-x{position:absolute;top:14px;right:14px;width:52px;padding:0!important}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+#ask-old{margin-top:28px;border-top:1px solid #5f93e0;padding-top:14px}
+#ask-old h2{font-size:22px;margin:0 0 6px}
+#ask-list{list-style:none;margin:0;padding:0}
+#ask-list li{display:flex;justify-content:space-between;gap:14px;padding:6px 0;font-size:18px}
+#ask-list b{overflow-wrap:anywhere;font-weight:500}#ask-list span{color:#cfe6ff;white-space:nowrap}
+</style></head><body>
+<canvas id="gl" aria-hidden="true"></canvas><div id="stage"></div><canvas id="hud" aria-hidden="true"></canvas><div id="buttons"></div><div id="live" role="status" aria-live="polite"></div>
+<section id="ask" hidden aria-label="Request desk">
+<button id="ask-x" class="quiet" type="button" aria-label="Close">✕</button>
+<h1>Request desk</h1>
+<form id="ask-form"><p>Is there a blueprint you would like to see in Elf Tech? <b id="ask-who"></b> and the drawing office will consider it. They argue, but they are fair.</p>
+<label>Which set or blueprint?<input id="ask-set" maxlength="120" autocomplete="off" required></label>
+<label>What should the engineers know? You can skip this.<textarea id="ask-note" ></textarea></label>
+<p id="ask-left" role="status"></p>
+<div class="row"><button type="submit">Send to the drawing office</button></div></form>
+<div id="ask-done" hidden><p id="ask-word" role="status"></p><div class="row"><button id="ask-back" type="button">Back to my pyramid</button><button id="ask-more" class="quiet" type="button">Ask for another</button></div></div>
+<div id="ask-old" hidden><h2>Your requests</h2><ul id="ask-list"></ul></div>
+</section>
+<script type="application/json" id="catalog">@@CATALOG@@</script>
+<script>
+@@THREE@@
+</script>
+<script>
+@@APP@@
+</script>
+</body></html>
