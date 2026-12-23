@@ -114,8 +114,11 @@ final class Store {
         return $this->load($file);
     }
     /** Null when every setup has been given out, or when there are $max families here at once. */
-    public function create(array $f, int $max, int $setups): ?string {
-        return $this->locked('create', function () use ($f, $max, $setups) {
+    public function create(array $f, int $max, int $setups, ?string $want = null): ?string {
+        return $this->locked('create', function () use ($f, $max, $setups, $want) {
+            if ($want !== null && is_file($this->file($want))) {
+                return $want; // two at once with the same key: the first one made it
+            }
             $made = $this->made();
             if ($made >= $setups) {
                 return null;
@@ -126,9 +129,10 @@ final class Store {
                     return null;
                 }
             }
-            do {
+            $id = $want;
+            while ($id === null || is_file($this->file($id))) {
                 $id = self::word(12);
-            } while (is_file($this->file($id)));
+            }
             $this->write("$this->dir/setups.php", ['made' => $made + 1]); // counted first, so a failure can only make the limit stricter
             $this->write($this->file($id), $f);
             return $id;
@@ -146,8 +150,18 @@ final class Store {
             return $r;
         });
     }
-    public function delete(string $id): void {
+    /** $byHand: the grown-up asked for it, so the devices may forget the builds as well. A short note of that is kept, with nothing in it but the family's number. */
+    public function delete(string $id, bool $byHand = false): void {
         $this->locked($id, fn() => @unlink($this->file($id)));
+        if ($byHand) {
+            $this->locked('gone', function () use ($id) {
+                $file = "$this->dir/gone.php";
+                $this->write($file, array_slice([$id => time()] + ($this->load($file) ?? []), 0, 500, true));
+            });
+        }
+    }
+    public function wasDeleted(string $id): bool {
+        return isset(($this->load("$this->dir/gone.php") ?? [])[$id]) && !is_file($this->file($id));
     }
 
     public function families(): int {

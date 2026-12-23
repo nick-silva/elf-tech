@@ -444,11 +444,15 @@ dialog.ask {
   .key {
     grid-template-columns: minmax(0, 1fr);
   }
+  .row > select {
+    flex-basis: 100%;
+  }
 }
 #poster {
   padding: 0;
 }
-#poster img {
+#poster img,
+#sorry .sight img {
   display: block;
   width: 100%;
   height: auto;

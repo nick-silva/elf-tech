@@ -140,6 +140,22 @@ const test = async (name, f) => {
     assert.equal(o.progress.k2.scorpion.step, 20);
     assert.equal(o.progress.k1.scorpion.step, 7);
   });
+  await test('only looking at the workshop on another device doesn’t put a build back', async () => {
+    const at = async () => (await call('office', { key: A.office })).progress.k1.emberkeep.step,
+      say = (device, step) => call('hello', { key: A.links.k1, device, player: 'k1', set: 'emberkeep', step });
+    await say('tablettablet', 60);
+    await say('phonephone12', 0);
+    assert.equal(await at(), 60, 'a phone that only opened it');
+    await say('tablettablet', 0);
+    assert.equal(await at(), 0, 'the tablet itself, after starting again');
+    const o = await call('hello', { key: A.links.k1, device: 'doordoordoor', player: 'k1' });
+    assert(o.ok && !(await call('office', { key: A.office })).devices.find(d => d.device === 'doordoordoor').set);
+  });
+  await test('a child who was removed, on a page that is still open, changes nobody’s place', async () => {
+    const o = await call('hello', { key: A.links.k1, device: 'tablettablet', player: 'k9', set: 'emberkeep', step: 44 });
+    assert(o.ok && o.unknown);
+    assert.equal((await call('office', { key: A.office })).progress.k1.emberkeep.step, 0);
+  });
   await test('requests are kept, trimmed to size and cleared', async () => {
     assert((await call('ask', { key: A.links.k1, text: 'A castle\n with a moat', player: 'k1' })).ok);
     assert.equal((await call('ask', { key: A.links.k1, text: 'x'.repeat(401) })).code, 422);
@@ -201,6 +217,29 @@ const test = async (name, f) => {
     fs.utimesSync(old, t, t);
     assert.equal((await call('office', { key: B.office })).code, 404);
     assert(!fs.existsSync(old));
+  });
+  await test('the same setup or child sent twice, after a lost answer, is made once', async () => {
+    calm();
+    for (const f of fs.readdirSync(dir + '/data/families')) fs.rmSync(dir + '/data/families/' + f);
+    const secret = 'abcdefghijkmnpqrstuvwxyz23',
+      made = () => fs.readdirSync(dir + '/data/families').length,
+      send = name => call('create', { invite, secret, kids: [kid(name)], start }),
+      [a, b] = await Promise.all([send('Ada'), send('Ada')]);
+    assert(a.ok && b.ok && a.office === b.office && a.links.k1 === b.links.k1);
+    assert.equal(made(), 1);
+    assert.equal((await send('Adda')).kids.k1.name, 'Adda', 'a word changed before the second try');
+    await call('hello', { key: a.links.k1, device: 'tablettablet', player: 'k1', set: 'scorpion', step: 3 });
+    assert.equal((await send('Zed')).kids.k1.name, 'Adda', 'once somebody plays, it stays as it is');
+    const add = () => call('office', { key: a.office, act: 'add-kid', once: 'onceonceonce', setup: kid('Bo') });
+    assert.deepEqual([Object.keys((await add()).kids).length, Object.keys((await add()).kids).length], [2, 2]);
+    assert.equal(made(), 1);
+    A = a;
+  });
+  await test('names and words: no web addresses in a name, and joined emoji stay whole', async () => {
+    for (const [name, code] of [['evil.com', 422], ['my-site.example', 422], ['J.J.', 200], ['St. John', 200], ['Zoë', 200]])
+      assert.equal((await call('office', { key: A.office, act: 'save-kid', kid: 'k1', setup: kid(name) })).code, code, name);
+    const o = await call('office', { key: A.office, act: 'save-kid', kid: 'k1', setup: kid('Ada', { santa: ['Hi 👩‍🚀!'] }) });
+    assert.equal(o.kids.k1.santa[0], 'Hi 👩‍🚀!');
   });
   await test('delete means gone', async () => {
     const f = `${dir}/data/families/${A.office.split('.')[0]}.php`;

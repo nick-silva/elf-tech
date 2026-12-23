@@ -76,7 +76,7 @@ function line(mixed $v, int $max): ?string {
     if (!is_string($v) || !mb_check_encoding($v, 'UTF-8')) {
         return null;
     }
-    $v = trim(preg_replace('/[\p{Z}\s]+/u', ' ', preg_replace('/\p{C}/u', ' ', $v)));
+    $v = trim(preg_replace('/[\p{Z}\s]+/u', ' ', preg_replace('/(?!\x{200D})\p{C}/u', ' ', $v)));
     if ($v === '' || mb_strlen($v) > $max || preg_match('~https?:|www\.|[@<>{}]~i', $v)) {
         return null;
     }
@@ -84,7 +84,10 @@ function line(mixed $v, int $max): ?string {
 }
 function kidName(mixed $v): ?string {
     $v = line($v, 20);
-    return $v !== null && preg_match("/^[\\p{L}\\p{M}][\\p{L}\\p{M} '’.\\-]*$/u", $v) ? $v : null;
+    // a full stop inside a word would make a web address of it, and the name is in the subject of the mail. "J.J." is fine
+    return $v !== null && preg_match("/^[\\p{L}\\p{M}][\\p{L}\\p{M} '’.\\-]*$/u", $v) && !preg_match('/[\p{L}\p{M}\-]{2}\.\p{L}/u', $v)
+        ? $v
+        : null;
 }
 
 /** A kid's setup, checked field by field. Anything not named here is dropped. */
@@ -155,7 +158,7 @@ function byPlayKey(Store $s, array $in): array {
         return [$m[1], $m[2]];
     }
     $s->count('wrong', 600);
-    no(404, 'key');
+    no(404, is_string($k) && $s->wasDeleted(substr($k, 0, 12)) ? 'gone' : 'key'); // "gone" lets a device forget the builds too
 }
 function byOfficeKey(Store $s, array $in): string {
     $k = $in['key'] ?? null;
@@ -205,10 +208,10 @@ switch ($_GET['do'] ?? '') {
         $why =
             !($config['setups_open'] ?? true) || trim((string) ($config['invite'] ?? '')) === ''
                 ? 'closed'
-                : ($store->made() >= $most('max_setups', 100) || $store->families() >= $most('max_families', 200)
+                : ($store->made() >= $most('max_setups', 100) || $store->families() >= $most('max_families', $most('max_setups', 100))
                     ? 'full'
                     : '');
-        answer(['ok' => true, 'room' => $why === '', 'why' => $why]);
+        answer(['ok' => true, 'room' => $why === '', 'why' => $why, 'keep' => $store->keepDays]);
 
     case 'open': // the wizard asks whether the invite code is right before anyone types a page of text
     case 'create':
@@ -221,7 +224,12 @@ switch ($_GET['do'] ?? '') {
             $store->count('invite', 900);
             no(403, 'invite');
         }
-        if ($store->made() >= $most('max_setups', 100)) {
+        // The browser may make the secret half of the grown-up's key. When an answer gets lost and the same setup is sent again, it is the same family
+        $secret = $in['secret'] ?? null;
+        $secret = is_string($secret) && preg_match('/^[a-z0-9]{26}$/', $secret) ? $secret : null;
+        $id = $secret && $_GET['do'] === 'create' ? substr($store->sign("family|$secret"), 0, 12) : null;
+        $again = $id !== null && $store->read($id) !== null;
+        if (!$again && $store->made() >= $most('max_setups', 100)) {
             no(507, 'full');
         }
         if ($_GET['do'] === 'open') {
@@ -238,7 +246,20 @@ switch ($_GET['do'] ?? '') {
             $kids['k' . ++$n] = kid($k) + ['rev' => 1];
         }
         $start = start($in['start'] ?? null);
-        $secret = Store::word(26);
+        if ($again) {
+            $f =
+                $store->change($id, function (array &$f) use ($secret, $kids, $start, $n) {
+                    if (!hash_equals($f['office'], hash('sha256', $secret))) {
+                        no(409, 'used');
+                    }
+                    if (!$f['devices']) {
+                        $f = ['kids' => $kids, 'start' => $start, 'made' => $n] + $f; // the words may have been changed before the second try
+                    }
+                    return $f;
+                }) ?? no(404, 'key');
+            answer(office($store, $id, $f) + ['office' => "$id.$secret"]);
+        }
+        $secret ??= Store::word(26);
         $f = [
             'office' => hash('sha256', $secret),
             'start' => $start,
@@ -250,7 +271,7 @@ switch ($_GET['do'] ?? '') {
             'asks' => [],
         ];
         $store->count('create', 86400);
-        $id = $store->create($f, $most('max_families', 200), $most('max_setups', 100)) ?? no(507, 'full');
+        $id = $store->create($f, $most('max_families', $most('max_setups', 100)), $most('max_setups', 100), $id) ?? no(507, 'full');
         answer(office($store, $id, $f) + ['office' => "$id.$secret"]);
 
     case 'mail': // send the links to the grown-up who just made them. The address is used here and kept nowhere
@@ -285,6 +306,9 @@ switch ($_GET['do'] ?? '') {
         } catch (Throwable $e) {
             error_log('elf-tech mail: ' . $e->getMessage());
             $store->problem($e->getMessage());
+            $store->change($id, function (array &$f) {
+                $f['mails'] = max(0, ($f['mails'] ?? 1) - 1); // one that never left doesn't use up the family's five
+            });
             no(502, 'not sent');
         }
 
@@ -309,21 +333,26 @@ switch ($_GET['do'] ?? '') {
                 $v['where'] = line($in['where'] ?? null, 32) ?? '';
                 $v['seen'] = time();
                 $p = $in['player'] ?? null;
-                $v['player'] = is_string($p) && isset($f['kids'][$p]) ? $p : $me;
+                $unknown = is_string($p) && !isset($f['kids'][$p]); // removed since that page was opened, so its place is nobody's
+                $v['player'] = $p !== null && is_string($p) && !$unknown ? $p : $me;
                 if ($v['order'] && whole($in['done_order'] ?? null, PHP_INT_MAX) === $v['order']['id']) {
                     $v['order'] = null;
                 }
-                if (!$v['order'] && ($at = place($in))) {
+                if (!$v['order'] && !$unknown && ($at = place($in))) {
+                    // a set that was only just opened here doesn't put back a build that is further along on another device
+                    $begun = ($v['set'] ?? '') === $at['set'] && ($v['step'] ?? 0) > 0;
                     $v = array_merge($v, $at);
-                    $f['progress'][$v['player']][$at['set']] = $at;
-                    $f['progress'][$v['player']] = array_slice($f['progress'][$v['player']], -24, null, true);
+                    if ($at['step'] > 0 || $begun || !isset($f['progress'][$v['player']][$at['set']])) {
+                        $f['progress'][$v['player']][$at['set']] = $at;
+                        $f['progress'][$v['player']] = array_slice($f['progress'][$v['player']], -24, null, true);
+                    }
                 }
                 $f['devices'][$d] = $v;
                 if (count($f['devices']) > MAX_DEVICES) {
                     uasort($f['devices'], fn($a, $b) => $b['seen'] <=> $a['seen']);
                     $f['devices'] = array_slice($f['devices'], 0, MAX_DEVICES, true);
                 }
-                return ['ok' => true, 'default' => $me, 'order' => $v['order']];
+                return ['ok' => true, 'default' => $me, 'order' => $v['order']] + ($unknown ? ['unknown' => true] : []);
             }) ?? no(404, 'key'),
         );
 
@@ -353,7 +382,7 @@ switch ($_GET['do'] ?? '') {
             answer(office($store, $id, $f));
         }
         if ($act === 'delete') {
-            $store->delete($id);
+            $store->delete($id, true);
             answer(['ok' => true, 'gone' => true]);
         }
         $new = null;
@@ -367,10 +396,18 @@ switch ($_GET['do'] ?? '') {
                         $f['kids'][$k] = kid($in['setup'] ?? null) + ['rev' => $f['kids'][$k]['rev']];
                         break;
                     case 'add-kid':
+                        $once = $in['once'] ?? null; // the same child sent twice, after a lost answer, is added once
+                        $once = is_string($once) && preg_match('/^[a-z0-9]{12,32}$/', $once) ? $once : null;
+                        if ($once && in_array($once, $f['once'] ?? [], true)) {
+                            break;
+                        }
                         if (count($f['kids']) >= MAX_KIDS || $f['made'] >= 999) {
                             no(422, 'kids');
                         }
                         $f['kids']['k' . ++$f['made']] = kid($in['setup'] ?? null) + ['rev' => 1];
+                        if ($once) {
+                            $f['once'] = array_slice([...$f['once'] ?? [], $once], -10);
+                        }
                         break;
                     case 'drop-kid':
                         $k ?? no(404, 'kid');

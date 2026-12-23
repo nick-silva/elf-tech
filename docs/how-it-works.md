@@ -34,15 +34,20 @@ shows it as plain text.
 
 The grown-up's email address is used to send the links and isn't stored. To slow down guessing and flooding, scrambled marks of
 connections and mail addresses are kept for up to two days. `data/days.php` counts how often each family opened the workshop today, and
-the daily totals for 30 days.
+the daily totals for 30 days. When a grown-up deletes a family, its number stays in `data/gone.php`, so that the family's devices clear
+the builds as well.
 
 ## Check your changes
 
-`npm test` runs four sets of checks. They need PHP 8.1 or newer, and the mail check also needs OpenSSL. Nothing leaves your computer.
+`npm test` runs six sets of checks. They need PHP 8.1 or newer, and the mail check also needs OpenSSL. Nothing leaves your computer.
 
 | File | What it checks |
 | --- | --- |
 | `test/api.js` | Who can open and change what |
 | `test/limits.js` | The limits and the counts |
 | `test/mail.js` | The email, against a pretend mail server |
-| `test/office.js` | The grown-up's page in a real Chrome, with a slow, silent or late server. It needs Node 22, and it is skipped if there is no Chrome |
+| `test/office.js` | The grown-up's page, with a slow, silent or late server |
+| `test/play.js` | The children's links: no build is lost, moved or opened by the wrong child |
+| `test/setup.js` | The setup wizard |
+
+The last three open the pages in a real Chrome. They need Node 22, and they are skipped if there is no Chrome.

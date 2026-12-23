@@ -300,7 +300,12 @@ const test = async (name, f) => {
     assert.equal((await call('mail', { key: f.office, to: 'a@b.co' })).code, 200);
     assert(!fs.existsSync(dir + '/data/mail-problem.php'));
     conf({ ...box, port: 2599 });
-    assert.equal((await call('mail', { key: f.office, to: 'a@b.co' })).code, 502);
+    for (let i = 0; i < 8; i++) {
+      assert.equal((await call('mail', { key: f.office, to: 'a@b.co' })).code, 502);
+      calm();
+    }
+    conf(box);
+    assert.equal((await call('mail', { key: f.office, to: 'a@b.co' })).code, 200, 'mails that never left don’t use up the five');
     calm();
   });
   await test('without a mail server it uses PHP mail()', async () => {

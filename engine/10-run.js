@@ -1030,6 +1030,7 @@ Object.assign(RUN, {
     this.tell(SET.beast.bite);
   },
   tell(s) {
+    if (!this.touch && wide) s = s.replace(/our (left )?thumb steers/, 'our arrow keys steer');
     this.msg = s;
     this.msgT = NOW;
     say(s);
@@ -1483,8 +1484,14 @@ Object.assign(RUN, {
       plate(wide ? (W - w) / 2 : 14, y, w, h, '#0b2f7e', 0.9, 10);
       L.forEach((l, i) => text(l, wide ? W / 2 : 14 + w / 2, y + 26 + i * 23, 18, { al: 'center' }));
     }
-    if (this.bub && (NOW - this.bub.t > 6.5 || Math.hypot(this.bub.l.x - this.p.x, this.bub.l.z - this.p.z) > 9)) this.bub = null;
-    if (this.bub) {
+    if (
+      this.bub &&
+      (NOW - this.bub.t > 6.5 ||
+        Math.hypot(this.bub.l.x - this.p.x, this.bub.l.z - this.p.z) > 9 ||
+        Math.abs(this.bub.l.y - this.p.y) > 5)
+    )
+      this.bub = null;
+    if (this.bub && !this.pickWho) {
       const { l, s } = this.bub,
         q = project(l.x, l.y + 4.1, l.z),
         w = Math.min(270, W - 40),

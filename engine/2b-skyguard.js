@@ -69,7 +69,7 @@ SETS.skyguard = {
     'The command deck. Round table, so nobody has to sit at the end.',
     'A narrower top floor with a balcony all the way round.',
     'Crown and beacon. The beacon can be seen from two time zones.',
-    'The jet. Eighteen parts and one very firm rule about snacks.'
+    'The jet. Nineteen parts and one very firm rule about snacks.'
   ],
   bagDone: [
     'The street is down. Look both ways.',

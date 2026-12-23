@@ -54,7 +54,7 @@ const andList = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' 
 function suggest(k) {
   const seen = k.badge.map(b => (NOTICED.find(n => n[0] === b[0]) || [])[2]).filter(Boolean);
   return [
-    `Hello, ${k.name || 'builder'}. Santa here, on the workshop line. I was hoping it would be you.`,
+    `Hello, ${k.name.trim() || 'builder'}. Santa here, on the workshop line. I was hoping it would be you.`,
     seen.length
       ? `Keeping an eye on things is most of my job. I have noticed ${andList(seen)}.`
       : 'Keeping an eye on things is most of my job, and I like what I have seen from you.',
@@ -80,8 +80,14 @@ const FLAKE =
 function kidForm(kid) {
   const id = 'f' + Math.random().toString(36).slice(2, 7),
     k = kid;
-  let page = 0,
-    own = k.santa.join('|') !== suggest(k).join('|'); // own: Santa's words were changed by hand
+  let page = 0;
+  // Santa's boxes that were changed by hand stay as they are. The others follow the name and the badge.
+  const roles = () => ['hello', 'noticed', ...(k.late ? ['late'] : []), 'job', 'home'];
+  let own = {},
+    fixed = k.santa.length !== suggest(k).length; // with a box left out there is no telling which is which, so all of it stays
+  suggest(k).forEach((s, i) => {
+    if (!fixed && k.santa[i] !== s) own[roles()[i]] = k.santa[i];
+  });
   // what the kid will see
   const nameB = el('b'),
     scan = el('dl', { className: 'scan' }),
@@ -100,8 +106,8 @@ function kidForm(kid) {
     said.textContent = page < 0 ? k.ending : k.santa[page] || '';
   };
   const redo = () => {
-    if (!own) {
-      k.santa = suggest(k);
+    if (!fixed) {
+      k.santa = suggest(k).map((s, i) => own[roles()[i]] ?? s);
       words();
     }
     look();
@@ -136,19 +142,19 @@ function kidForm(kid) {
     mine = NOTICED.map(n => n[0]);
   const ownL = el('input', { id: id + '-ownl', maxLength: LIMIT.label, autocomplete: 'off', placeholder: 'Cartwheels' }),
     ownV = el('input', { id: id + '-ownv', maxLength: LIMIT.value, autocomplete: 'off', placeholder: 'world class' });
-  const first = k.badge.find(b => !mine.includes(b[0]));
-  if (first) {
-    ownL.value = first[0];
-    ownV.value = first[1];
+  let line = k.badge.find(b => !mine.includes(b[0])); // the line of their own. It is told apart by being that line, because it may be named like a button
+  if (line) {
+    ownL.value = line[0];
+    ownV.value = line[1];
   }
   const setOwn = () => {
-    const i = k.badge.findIndex(b => !mine.includes(b[0])),
-      on = ownL.value.trim() && ownV.value.trim(),
-      v = [ownL.value.trim(), ownV.value.trim()];
-    if (i >= 0) on ? (k.badge[i] = v) : k.badge.splice(i, 1);
+    const i = k.badge.indexOf(line),
+      v = [ownL.value.trim(), ownV.value.trim()],
+      on = v[0] && v[1];
+    if (i >= 0) on ? (k.badge[i] = line = v) : k.badge.splice(i, 1);
     else if (on) {
       if (k.badge.length > 2) k.badge.pop();
-      k.badge.push(v);
+      k.badge.push((line = v));
     }
     drawChips();
     redo();
@@ -164,7 +170,7 @@ function kidForm(kid) {
             type: 'button',
             textContent: n[0],
             onclick() {
-              const i = k.badge.findIndex(b => b[0] === n[0]);
+              const i = k.badge.findIndex(b => b !== line && b[0] === n[0]);
               if (i >= 0) k.badge.splice(i, 1);
               else if (k.badge.length < 3) k.badge.push(n.slice(0, 2));
               drawChips();
@@ -174,7 +180,7 @@ function kidForm(kid) {
         )
       );
     [...chips.children].forEach((c, i) => {
-      const on = k.badge.some(b => b[0] === NOTICED[i][0]);
+      const on = k.badge.some(b => b !== line && b[0] === NOTICED[i][0]);
       c.ariaPressed = String(on);
       c.disabled = !on && k.badge.length > 2;
     });
@@ -223,7 +229,8 @@ function kidForm(kid) {
       className: 'plain',
       textContent: 'Go back to the suggested words',
       onclick() {
-        own = false;
+        own = {};
+        fixed = false;
         k.santa = suggest(k);
         page = 0;
         words();
@@ -231,7 +238,7 @@ function kidForm(kid) {
       }
     });
   const words = () => {
-    again.hidden = !own;
+    again.hidden = !fixed && !Object.keys(own).length;
     if (boxes.children.length === k.santa.length) {
       [...boxes.querySelectorAll('textarea')].forEach((t, i) => {
         if (t !== document.activeElement) t.value = k.santa[i];
@@ -249,7 +256,7 @@ function kidForm(kid) {
             look();
           },
           oninput() {
-            own = true;
+            if (!fixed) own[roles()[i]] = this.value;
             k.santa[i] = this.value;
             page = i;
             again.hidden = false;
@@ -295,6 +302,8 @@ function kidForm(kid) {
     if (!k.name) return { part: 'who', text: 'Santa needs something to call them.', at: name };
     if (!/^[\p{L}\p{M}][\p{L}\p{M} '’.\-]*$/u.test(k.name))
       return { part: 'who', text: 'Use letters only for the name.', at: name };
+    if (/[\p{L}\p{M}\-]{2}\.\p{L}/u.test(k.name))
+      return { part: 'who', text: 'Put a space after the full stop, or leave it out.', at: name };
     if ((ownL.value.trim() && !ownV.value.trim()) || (!ownL.value.trim() && ownV.value.trim()))
       return {
         part: 'badge',
@@ -325,6 +334,9 @@ function kidForm(kid) {
   return { parts: { who, badge, santa }, sight, check, value, kid: k };
 }
 
+// a long random word, for keys and for telling a second try from a new request
+const secretWord = n =>
+  Array.from(crypto.getRandomValues(new Uint8Array(n)), v => 'abcdefghijkmnpqrstuvwxyz23456789'[v & 31]).join('');
 const regionPicker = (id, now) => {
   const at = now ? REGIONS.findIndex(r => r[1] === now[0] && r[2] === now[1]) : 0;
   return el('select', { id }, ...REGIONS.map((r, i) => el('option', { value: i, textContent: r[0], selected: i === at })));
@@ -377,4 +389,10 @@ const WHY = {
   507: 'Sorry, every workshop has been given out. Nobody can set up a new one for now.',
   500: 'The server could not save that. Try again in a minute.'
 };
-const whyNot = a => WHY[a.code] || 'That did not go through. Try again.';
+const WHY_NOT = {
+  invite: 'The invite code was changed in the meantime. Ask the person who sent it for a new one.',
+  kid: 'That child was removed in another window.',
+  kids: 'There is room for six children, and no more.',
+  used: 'Something is mixed up here. Open the setup link again and start over.'
+};
+const whyNot = a => WHY_NOT[a.why] || WHY[a.code] || 'That did not go through. Try again.';

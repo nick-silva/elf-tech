@@ -1,6 +1,7 @@
 /* The words and settings around the engine. Change the elf's name or what they say here. The kid's name, badge and
    Santa's lines are not here. They come from the family's own setup (window.ELF_FAMILY, put there by src/play.js before this runs). */
 const FAMILY = self.ELF_FAMILY;
+let asker = null; // whose request is being sent. One that waited for the line goes out under the name of the child who asked
 const CONFIG = {
   guide: 'Juniper Volt', // the elf engineer who talks them through it
   guideJob: 'Chief Fabrication Engineer',
@@ -21,12 +22,15 @@ const CONFIG = {
   server: {
     on: true,
     every: 15000,
-    call: (what, opts) => FAMILY.call(what, opts, DATA.who),
+    call: (what, opts) => FAMILY.call(what, opts, what === 'ask' ? asker : DATA.who),
     path: 'ask',
     hello: 'hello',
     type: 'application/json',
     limit: 400,
-    body: a => (a.note ? `${a.set}. ${a.note}` : a.set),
+    body(a) {
+      asker = Object.keys(DATA.players).find(k => (DATA.players[k].asks || []).includes(a)) || DATA.who;
+      return a.note ? `${a.set}. ${a.note}` : a.set;
+    },
     ok: reply => reply.ok === true
   }
 };

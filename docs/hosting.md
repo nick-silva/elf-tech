@@ -40,7 +40,7 @@ A link gets passed around, so there are limits. These numbers apply until you pu
 - Past a daily limit, a child sees "The workshop is resting" and is asked to come back tomorrow. A workshop that is already open keeps
   going, and the grown-up's page always works. The day starts at midnight UTC.
 - Changing `invite` stops the old setup link. Families that are set up keep working.
-- The limits don't stop anyone from loading the pages themselves. A first visit to the workshop is about 350 KB, and browsers keep the big
+- The limits don't stop anyone from loading the pages themselves. A first visit to the workshop is about 600 KB, and browsers keep the big
   files until they change.
 
 ## See how much it's used
@@ -50,8 +50,13 @@ Put a long random code after `'owner' =>` in `config.php`, 16 characters or more
 
 ## Update a site that is already up
 
-Run `npm run build` again and upload what is in `dist` over the old files, with the `.html` files last. Leave `config.php` and `data` on
-the server as they are. Older settings keep working.
+Run `npm run build` again and upload what is in `dist` over the old files. Don't delete or rename anything on the server first.
+
+1. Everything except `api.php`, `store.php`, `mail.php` and the `.html` files.
+2. Then `store.php`, `mail.php` and `api.php`, in that order.
+3. The `.html` files last.
+
+Leave `config.php` and `data` on the server as they are. Older settings keep working.
 
 ## Upload with a button on GitHub
 

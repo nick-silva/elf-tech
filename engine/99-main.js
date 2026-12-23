@@ -121,6 +121,10 @@ addEventListener('keydown', e => {
   if (e.shiftKey && e.key === 'F') return FPS.flip();
   const on = document.activeElement && document.activeElement.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ');
   if (on) return;
+  if (e.repeat && scene === 'play' && !/^(Arrow.*|[wasd])$/i.test(e.key)) {
+    e.preventDefault();
+    return;
+  }
   const s = SC[scene];
   if (s.key) {
     if (/^Arrow| /.test(e.key)) e.preventDefault();
@@ -132,6 +136,23 @@ addEventListener('keyup', e => RUN.keyUp(e.key));
 addEventListener('blur', () => {
   RUN.keys.clear();
   RUN.stick = null;
+});
+// the build on the bench moved on in another window. Start this scene again from there
+function caughtUp() {
+  const n = scene,
+    done = FRESH.done;
+  if (n === 'build' || (n === 'play' && done)) setScene(n, {});
+  else if (n === 'play') setScene('build', {});
+  else place({});
+  if (n === 'build' || n === 'play') tell('This build moved on in another window. All caught up.');
+}
+addEventListener('storage', e => {
+  if (!e.key || e.key === KEY) sync();
+});
+addEventListener('focus', sync);
+addEventListener('pageshow', sync);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) sync();
 });
 addEventListener('resize', () => resize());
 addEventListener('hashchange', () => {
@@ -222,6 +243,7 @@ function tick(dt) {
   DT = Math.min(0.05, dt);
   NOW += DT;
   ST += DT;
+  if (FRESH && !wipeTo && wipeT < 0) caughtUp();
   const s = SC[scene];
   G2.setTransform(DPR, 0, 0, DPR, 0, 0);
   G2.clearRect(0, 0, W, H);
@@ -252,7 +274,26 @@ function loop(t) {
   if (document.hidden) return;
   FPS.add(dt);
   watch(dt);
-  tick(dt);
+  try {
+    tick(dt);
+    bad = 0;
+  } catch (e) {
+    console.error(e);
+    if (++bad > 30) {
+      bad = 0;
+      again();
+    }
+  }
+}
+let bad = 0;
+function again() {
+  try {
+    const k = KEY + '-again',
+      t = Date.now();
+    if (t - (self.sessionStorage.getItem(k) | 0) * 1000 < 60000) return;
+    self.sessionStorage.setItem(k, Math.floor(t / 1000));
+    location.reload();
+  } catch (e) {}
 }
 function boot() {
   resize();

@@ -20,7 +20,7 @@ const PRETEND = (() => {
   };
   const line = (v, max) => {
     if (typeof v !== 'string') return null;
-    v = v.replace(/\p{C}/gu, ' ').replace(/\s+/g, ' ').trim();
+    v = v.replace(/(?!\u200d)\p{C}/gu, ' ').replace(/\s+/g, ' ').trim();
     return !v || [...v].length > max || /https?:|www\.|[@<>{}]/i.test(v) ? null : v;
   };
   const kid = k => {
@@ -41,7 +41,7 @@ const PRETEND = (() => {
   const byPlay = key => {
     const [id, k, s] = String(key).split('.'),
       f = db[id];
-    if (!f || !f.kids[k] || f.kids[k].link !== s) no(404, 'key');
+    if (!f || !f.kids[k] || f.kids[k].link !== s) no(404, !f && db.gone && db.gone.includes(id) ? 'gone' : 'key');
     return [id, k, f];
   };
   const byOffice = key => {
@@ -78,8 +78,8 @@ const PRETEND = (() => {
     create(b) {
       calls.open(b);
       if (!Array.isArray(b.kids) || !b.kids.length || b.kids.length > MAX) no(422, 'kids');
-      const id = word(12),
-        s = word(26),
+      const s = /^[a-z0-9]{26}$/.test(b.secret) ? b.secret : word(26),
+        id = (Object.entries(db).find(([, f]) => f.office === s) || [word(12)])[0],
         kids = {};
       b.kids.forEach((k, i) => {
         kids['k' + (i + 1)] = kid(k);
@@ -109,14 +109,17 @@ const PRETEND = (() => {
         seen: Date.now(),
         player: f.kids[b.player] ? b.player : me
       });
+      const unknown = !!b.player && !f.kids[b.player];
       if (v.order && b.done_order === v.order.id) v.order = null;
       const at = place(b);
-      if (!v.order && at) {
+      if (!v.order && at && !unknown) {
+        const p = (f.progress[v.player] = f.progress[v.player] || {}),
+          begun = v.set === at.set && v.step > 0;
         Object.assign(v, at);
-        (f.progress[v.player] = f.progress[v.player] || {})[at.set] = at;
+        if (at.step > 0 || begun || !p[at.set]) p[at.set] = at;
       }
       f.devices[b.device] = v;
-      return { ok: true, default: me, order: v.order };
+      return { ok: true, default: me, order: v.order, unknown };
     },
     ask(b) {
       const [, me, f] = byPlay(b.key),
@@ -135,6 +138,7 @@ const PRETEND = (() => {
           break;
         case 'delete':
           delete db[id];
+          db.gone = [id, ...(db.gone || [])].slice(0, 50);
           return { ok: true, gone: true };
         case 'save-kid': {
           const l = f.kids[k].link;
@@ -142,7 +146,9 @@ const PRETEND = (() => {
           break;
         }
         case 'add-kid':
+          if ((f.once || []).includes(b.once)) break;
           if (Object.keys(f.kids).length >= MAX) no(422, 'kids');
+          if (b.once) f.once = [...(f.once || []), b.once].slice(-10);
           f.kids['k' + ++f.made] = kid(b.setup);
           break;
         case 'drop-kid':

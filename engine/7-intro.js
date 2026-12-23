@@ -378,7 +378,7 @@ SC.badge = {
       r = Math.min(W * 0.27, H * (wide ? 0.135 : 0.17), 120),
       on = held.scan && !this.read;
     const p0 = this.p;
-    if (!this.read) this.p = clamp(this.p + (on ? DT / 2.4 : -DT * 0.6));
+    if (!this.read) this.p = clamp(this.p + (on ? DT / 2.4 : NOW - (this.tapAt ?? -9) < 1.5 ? 0 : -DT * 0.6));
     if (on && Math.floor(this.p * 24) !== Math.floor(p0 * 24)) {
       SND.scan(this.p);
       buzz(8);
@@ -455,8 +455,8 @@ SC.badge = {
         r * 2,
         r * 2,
         () => {
-          if (this.p < 0.15) this.p = 0.15;
-          else if (!held.scan) this.p = Math.min(1, this.p + 0.2);
+          this.p = Math.min(1, this.p + 0.2);
+          this.tapAt = NOW;
         },
         { draw: false, quiet: true }
       );

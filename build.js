@@ -6,6 +6,8 @@ const fs = require('fs'),
   read = (...p) => fs.readFileSync(at(...p), 'utf8');
 const preview = process.argv[2] === 'preview',
   out = preview ? 'preview-dist' : 'dist';
+const mine = at(out, 'config.php'), // a config.php that was already filled in stays where it is
+  config = !preview && fs.existsSync(mine) ? fs.readFileSync(mine) : null;
 fs.rmSync(at(out), { recursive: true, force: true });
 const put = (f, t) => {
   fs.mkdirSync(path.dirname(at(out, f)), { recursive: true });
@@ -100,4 +102,5 @@ if (!preview) {
     );
   for (const f of ['play/play.js', 'play/index.html', 'setup/index.html', 'office/index.html', 'count/index.html']) stamp(f); // play.js first, because its own mark depends on the marks in it
 }
+if (config) put('config.php', config);
 console.log(out, 'is ready');

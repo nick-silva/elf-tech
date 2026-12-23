@@ -13,7 +13,7 @@ node build.js
 node test/api.js | tail -1
 node test/limits.js | tail -1
 node test/mail.js | tail -1
-node test/office.js | tail -1
+for t in office play setup; do node test/$t.js | tail -1; done
 
 export LFTP_PASSWORD="$SFTP_PASSWORD"
 ftp() { lftp -c "set cmd:fail-exit yes; set net:max-retries 2; set net:timeout 20; set sftp:auto-confirm yes; open --env-password -u \"$SFTP_USERNAME\" \"sftp://$SFTP_HOST\"; $1"; }
@@ -32,8 +32,10 @@ if ! grep -qx 'config.php' <<<"$there"; then
     const mail = e.MAIL_FROM && e.SITE_URL ? `    \x27mail\x27 => [\x27from\x27 => ${q(e.MAIL_FROM.trim())}, \x27name\x27 => \x27Elf Tech\x27, \x27host\x27 => ${q((e.MAIL_HOST || "").trim())}, \x27port\x27 => 465, \x27password\x27 => ${q(e.MAIL_PASSWORD || "")}],\n` : "";
     require("fs").writeFileSync("dist/config.php", `<?php\nreturn [\n    \x27invite\x27 => ${q(code)},\n    \x27keep_days\x27 => 180,\n    \x27max_setups\x27 => 100,\n    \x27setups_open\x27 => true,\n    \x27opens_per_family\x27 => 500,\n    \x27opens_per_day\x27 => 6000,\n    \x27owner\x27 => \x27\x27,\n    \x27site\x27 => ${q((e.SITE_URL || "").replace(/\/+$/, ""))},\n${mail}];\n`);'
 fi
-# the pages go last, so nobody gets a new page while the files it asks for are still on their way
-ftp 'mirror -R --no-perms --verbose=1 -x \.html$ dist/ ./; mirror -R --no-perms --verbose=1 dist/ ./'
+# the pages go last, so nobody gets a new page while the files it asks for are still on their way. The server's own files change
+# in one move each, under another name first, so that a child who opens a link meanwhile always gets an answer
+php=$(for f in store mail api; do echo -n "put -O . dist/$f.php -o $f.new.php; mv $f.new.php $f.php; "; done)
+ftp "mirror -R --no-perms --verbose=1 -x '\.html\$' -x '^(api|store|mail)\.php\$' dist/ ./; $php mirror -R --no-perms --verbose=1 -x '\.php\$' dist/ ./"
 got=$(ftp 'cat play/engine.js' | sha256sum); [ "$got" = "$(sha256sum < dist/play/engine.js)" ] || { echo "The upload did not finish." >&2; exit 1; }
 echo "Uploaded."
 

@@ -74,7 +74,7 @@ const RACECARS = [
 ];
 const raceNow = () => {
   const b = typeof B === 'object' && B.beast;
-  return RACECARS[(b && b.car) || 0];
+  return RACECARS[(b && b.raceCar) || 0];
 };
 SETS.racetrack = {
   id: 'racetrack',
@@ -207,7 +207,7 @@ SETS.racetrack = {
       .multiply(pivot(-6, 0, -9, 0, o.cap * NOW * 1.1, 0));
   },
   // whichever car was touched last is the one free building drags about
-  cars: RACECARS,
+  raceCars: RACECARS,
   beast: {
     get groups() {
       return [raceNow().g];

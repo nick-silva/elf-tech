@@ -15,6 +15,10 @@ const read = k => {
   if (!CONFIG.players[DATA.who]) DATA.who = CONFIG.first;
   if (typeof DATA.device !== 'string' || !/^[a-z0-9]{8,32}$/.test(DATA.device))
     DATA.device = Array.from({ length: 16 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+  try {
+    const w = self.sessionStorage.getItem(KEY);
+    if (CONFIG.players[w]) DATA.who = w;
+  } catch (e) {} // each window remembers its own player
   const h = String(location.hash || '')
     .slice(1)
     .toLowerCase();
@@ -23,11 +27,65 @@ const read = k => {
     DATA.started = true;
   }
 }
-const store = () => {
+/* Two windows can be open at once, so nobody writes before reading. Each build carries a number, rev, that goes up by one with every change. The higher number wins, a build nobody has here is taken as it is,
+   and the one on the bench is never swapped in the middle of something: it goes in FRESH, nothing of it is saved from here any more, and the next frame starts the scene again with it (see caughtUp) */
+let FRESH = null,
+  SEEN = '',
+  AT = null; // SEEN is the build on the bench as this window last read or wrote it, AT is where it lives
+const merge = d => {
+  let old = false;
+  d = obj(d);
+  if (d.started) DATA.started = true;
+  if (typeof d.device === 'string' && /^[a-z0-9]{8,32}$/.test(d.device)) DATA.device = d.device;
+  if (d.order != null) DATA.order = d.order;
+  for (const [w, q0] of Object.entries(obj(d.players))) {
+    const q = obj(q0),
+      m = (DATA.players[w] = obj(DATA.players[w]));
+    m.sets = obj(m.sets);
+    if (m !== ME && q.set) m.set = q.set;
+    if (Array.isArray(q.asks)) {
+      if (!Array.isArray(m.asks)) m.asks = [];
+      for (const a of q.asks) {
+        if (!a) continue;
+        const b = m.asks.find(v => v && v.at === a.at && v.set === a.set && v.note === a.note);
+        if (!b) m.asks.push(a);
+        else {
+          if (a.sent) b.sent = true;
+          if (a.refused) b.refused = true;
+        }
+      }
+    }
+    for (const [id, r0] of Object.entries(obj(q.sets))) {
+      const r = obj(r0),
+        mine = m.sets[id],
+        n = r.rev | 0,
+        k = mine ? mine.rev | 0 : -1;
+      if (n < k) old = true;
+      else if (!SAVE || mine !== SAVE) m.sets[id] = r;
+      else if (JSON.stringify(r) !== SEEN) FRESH = r;
+    }
+  }
+  return old;
+};
+const store = order => {
+  merge(read(KEY));
+  if (order != null) DATA.order = order;
+  if (SAVE && !FRESH && JSON.stringify(SAVE) !== SEEN) {
+    SAVE.rev = (SAVE.rev | 0) + 1;
+    SEEN = JSON.stringify(SAVE);
+  }
+  if (FRESH) AT.m.sets[AT.id] = FRESH;
   try {
     localStorage.setItem(KEY, JSON.stringify(DATA));
   } catch (e) {}
+  if (FRESH) AT.m.sets[AT.id] = SAVE;
+  try {
+    self.sessionStorage.setItem(KEY, DATA.who);
+  } catch (e) {}
 };
+const sync = () => {
+  if (merge(read(KEY))) store();
+}; // another window wrote, or this one is looked at again. An older copy on the disk is put right
 function tidy(s, id) {
   const n = setParts(id).steps;
   s = obj(s);
@@ -40,6 +98,9 @@ function tidy(s, id) {
 // who is playing, which set, and optionally which step to put it back to
 function place(a) {
   a = a || {};
+  SAVE ? store() : merge(read(KEY));
+  if (FRESH) AT.m.sets[AT.id] = FRESH;
+  FRESH = null;
   if (a.who && CONFIG.players[a.who]) DATA.who = a.who;
   WHO = CONFIG.players[DATA.who];
   ME = DATA.players[DATA.who] = obj(DATA.players[DATA.who]);
@@ -48,7 +109,15 @@ function place(a) {
   if (a.set && SETS[a.set]) ME.set = a.set;
   if (!SETS[ME.set]) ME.set = ORDER()[0];
   useSet(ME.set);
+  AT = { m: ME, id: SET.id };
+  SEEN = JSON.stringify(ME.sets[SET.id]) || '';
   SAVE = ME.sets[SET.id] = tidy(ME.sets[SET.id], SET.id);
+  if (SAVE.step >= STEPS.length) SAVE.done = true;
+  else {
+    const s = STEPS[SAVE.step],
+      p = [...new Set(SAVE.placed)].filter(i => i >= s.from && i < s.to);
+    if (p.length >= s.to - s.from) SAVE.placed = p.slice(0, -1);
+  } // a step with every piece in place was left before it was finished: its last piece goes back on the mat, so he can click it in and carry on
   if (a.step != null) {
     SAVE.step = clamp(a.step | 0, 0, STEPS.length);
     SAVE.placed = [];
@@ -106,6 +175,8 @@ const kindOf = () => {
 };
 async function hello() {
   if (LINE.busy || typeof fetch !== 'function' || !CONFIG.server.on) return;
+  sync();
+  if (FRESH) return;
   LINE.busy = true;
   const ac = typeof AbortController === 'function' ? new AbortController() : null,
     t = ac && setTimeout(() => ac.abort(), 5000);
@@ -128,10 +199,10 @@ async function hello() {
       a = r.ok ? await r.json() : null;
     if (!a || a.ok !== true) throw 0;
     LINE.fails = 0;
+    sync();
     if (a.order && a.order.id !== DATA.order) {
-      if (obey(a.order)) {
-        DATA.order = a.order.id;
-        store();
+      if (!FRESH && obey(a.order)) {
+        store(a.order.id);
         LINE.busy = false;
         if (t) clearTimeout(t);
         return hello();
@@ -150,7 +221,7 @@ const helloLoop = () => {
   document.hidden ? again() : hello().then(again, again);
 };
 function obey(o) {
-  if (wipeTo || wipeT >= 0) return false;
+  if (wipeTo || wipeT >= 0 || (o.player != null && !CONFIG.players[o.player])) return false;
   const who = CONFIG.players[o.player] ? o.player : DATA.who,
     set = SETS[o.set] ? o.set : null,
     same = who === DATA.who;
@@ -211,12 +282,17 @@ async function sendAsks() {
   sending = true;
   for (const a of Object.values(DATA.players)
     .flatMap(p => (Array.isArray(p.asks) ? p.asks : []))
-    .filter(a => !a.sent)) {
+    .filter(a => !a.sent && !a.refused)) {
+    sync();
+    if (a.sent || a.refused) continue;
     try {
       const r = await S.call(S.path, { method: 'POST', headers: { 'Content-Type': S.type }, body: S.body(a).slice(0, S.limit) });
       const b = r.ok ? await r.json() : null;
       if (b && S.ok(b)) {
         a.sent = true;
+        store();
+      } else if ([400, 413, 422].includes(r.status)) {
+        a.refused = true;
         store();
       } else break;
     } catch (e) {
@@ -873,6 +949,7 @@ Object.assign(B, {
   enter(a = {}) {
     const was = SET.id,
       w0 = DATA.who;
+    this.book = null;
     place(a);
     if (was !== SET.id) this.pages = {};
     if (was !== SET.id || w0 !== DATA.who) this.keepWant = null;
@@ -903,6 +980,7 @@ Object.assign(B, {
     this.load(SAVE.step, mid ? 'neat' : 'bag', keep);
   },
   leave() {
+    this.book = null;
     SND.music(false);
     this.clear();
     this.unfree();
@@ -1304,7 +1382,7 @@ Object.assign(B, {
     const q = this.spot(p);
     sparks(q[0], q[1], 14, ['#fff', COL[p.c] || '#fff', '#fff'], 170);
     this.kick = NOW;
-    SAVE.placed = [...this.placed];
+    SAVE.placed = this.put.map(v => v.i);
     store();
     const s = STEPS[this.step];
     if (this.put.length >= s.to - s.from) this.finish();
@@ -1906,7 +1984,7 @@ Object.assign(B, {
     });
   },
   manual() {
-    const n = this.book.n,
+    const n = (this.book.n = clamp(this.book.n | 0, 0, STEPS.length - 1)),
       s = STEPS[n],
       pg = this.page(n),
       here = this.mode === 'free' ? STEPS.length : this.step;

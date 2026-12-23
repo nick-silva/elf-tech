@@ -5,8 +5,11 @@
     some = (v, one, more) => `${n(v)} ${v === 1 ? one : more}`;
   addEventListener('hashchange', () => location.reload());
   async function look() {
-    const key = decodeURIComponent(location.hash.slice(1)),
-      a = await ELF.call('count', { key });
+    let key = location.hash.slice(1);
+    try {
+      key = decodeURIComponent(key);
+    } catch (e) {} // a code with a % in it
+    const a = await ELF.call('count', { key });
     $('counts').hidden = !a.ok;
     $('word').textContent = a.ok
       ? !a.open

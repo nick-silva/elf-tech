@@ -162,6 +162,15 @@ const test = async (name, f) => {
     assert.deepEqual([a.ok, a.open, a.made, a.max, a.families], [true, true, 4, 9, 2]);
     assert(!/Ada|k1/.test(JSON.stringify(a)) && !JSON.stringify(a).includes(A.office.split('.')[0]), 'says who');
   });
+  await test('a higher max_setups is all it takes to let more families in', async () => {
+    const some = fs.readdirSync(dir + '/data/families')[0];
+    for (let i = 0; i < 210; i++)
+      fs.copyFileSync(`${dir}/data/families/${some}`, `${dir}/data/families/copy${String(i).padStart(8, '0')}.php`);
+    set({ max_setups: 300 });
+    assert.equal((await call('room')).room, true);
+    set({ max_setups: 150 });
+    assert.equal((await call('room')).why, 'full');
+  });
   console.log(`${n} limit checks passed`);
   process.exit(0);
 })().catch(e => {

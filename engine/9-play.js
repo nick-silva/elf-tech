@@ -809,7 +809,7 @@ function listAsks() {
       const b = document.createElement('b');
       b.textContent = a.set;
       const s = document.createElement('span');
-      s.textContent = a.sent ? 'delivered to the drawing office' : 'in the outbox';
+      s.textContent = a.sent ? 'delivered to the drawing office' : a.refused ? 'came back up the tube' : 'in the outbox';
       li.append(b, s);
       L.appendChild(li);
     });
@@ -837,7 +837,9 @@ $('ask-form').addEventListener('submit', async e => {
   await new Promise(r => setTimeout(r, Math.max(0, 900 - (Date.now() - go2))));
   $('ask-word').textContent = a.sent
     ? 'Delivered. The drawing office has it, and they will consider it. They read every one.'
-    : 'The line to the drawing office is quiet, so I put this in the outbox. It goes out by itself the next time the line is open.';
+    : a.refused
+      ? 'The tube sent that one straight back. Try it in fewer words, with plain letters and numbers.'
+      : 'The line to the drawing office is quiet, so I put this in the outbox. It goes out by itself the next time the line is open.';
   a.sent ? SND.link() : SND.tap();
   listAsks();
 });

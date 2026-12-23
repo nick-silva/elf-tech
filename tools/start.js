@@ -6,7 +6,12 @@ require('../build.js');
 const root = path.join(__dirname, '..', 'preview-dist'), port = +process.env.PORT || 8080;
 const types = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', webp: 'image/webp', txt: 'text/plain; charset=utf-8' };
 const server = http.createServer((ask, answer) => {
-  let file = path.join(root, path.normalize(decodeURIComponent(new URL(ask.url, 'http://localhost').pathname)));
+  let file;
+  try {
+    file = path.join(root, path.normalize(decodeURIComponent(new URL(ask.url, 'http://localhost').pathname)));
+  } catch (e) {
+    return answer.writeHead(400).end('Not here');
+  }
   if (file.endsWith(path.sep)) file += 'index.html';
   fs.readFile(file, (problem, data) => {
     if (problem || !file.startsWith(root)) return answer.writeHead(404).end('Not here');

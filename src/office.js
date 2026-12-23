@@ -111,7 +111,8 @@
   $('edit-no').onclick = () => $('edit').close();
   function edit(k) {
     const v = k ? structuredClone(data.kids[k]) : newKid();
-    editing = { k, f: kidForm(v) };
+    editing = { k, f: kidForm(v), once: k ? undefined : secretWord(16) };
+    $('edit-yes').disabled = false;
     const p = editing.f.parts;
     $('edit-title').textContent = k ? `Setup for ${v.name}` : 'Add another child';
     $('edit-bad').textContent = '';
@@ -128,11 +129,18 @@
       bad.at && bad.at.focus();
       return;
     }
-    const a = await act(editing.k ? 'save-kid' : 'add-kid', { kid: editing.k || undefined, setup: editing.f.value() });
+    if ($('edit-yes').disabled) return;
+    $('edit-yes').disabled = true;
+    const now = editing,
+      a = await act(now.k ? 'save-kid' : 'add-kid', { kid: now.k || undefined, once: now.once, setup: now.f.value() });
+    $('edit-yes').disabled = false;
+    if (now !== editing) return;
     if (a.ok) $('edit').close();
     else
       $('edit-bad').textContent =
-        a.code === 422 ? 'The server did not accept some of the words. Leave out links and symbols.' : whyNot(a);
+        a.code === 422 && a.why !== 'kids'
+          ? 'The server did not accept some of the words. Leave out links and symbols.'
+          : whyNot(a);
   };
   $('add').onclick = () => edit(null);
 
@@ -194,9 +202,19 @@
       step: el('select', { ariaLabel: 'Step' })
     };
     c.set.append(...SETS_LIST.map(s => el('option', { value: s.id, textContent: s.name })));
-    c.set.value = SETS_LIST.some(s => s.id === d.set) ? d.set : SETS_LIST[0].id;
-    fillSteps(c.step, c.set.value, d.step);
-    c.set.onchange = () => fillSteps(c.step, c.set.value, 0);
+    // the two boxes follow the child, until somebody picks something in them
+    c.follow = v => {
+      if (c.picked || c.set === document.activeElement || c.step === document.activeElement || !changed(c.step, [v.player, v.set, v.step])) return;
+      c.set.value = SETS_LIST.some(s => s.id === v.set) ? v.set : SETS_LIST[0].id;
+      fillSteps(c.step, c.set.value, v.step);
+    };
+    c.set.onchange = () => {
+      c.picked = true;
+      fillSteps(c.step, c.set.value, 0);
+    };
+    c.step.onchange = () => {
+      c.picked = true;
+    };
     c.forget = el('button', {
       type: 'button',
       className: 'plain',
@@ -228,7 +246,11 @@
         el('button', {
           type: 'button',
           textContent: 'Move the build here',
-          onclick: () => act('order', { device: d.device, set: c.set.value, step: +c.step.value })
+          onclick: () => {
+            const to = { device: d.device, set: c.set.value, step: +c.step.value };
+            c.picked = false;
+            act('order', to);
+          }
         })
       ),
       c.waitRow,
@@ -263,6 +285,7 @@
       const here = v.ago < LIVE,
         o = v.order,
         p = (o || {}).player || v.player;
+      c.follow(o && o.set ? { ...v, set: o.set, step: o.step } : v);
       c.name.textContent = v.label;
       c.seen.textContent = ago(v.ago);
       c.seen.className = here ? '' : 'away';
@@ -277,7 +300,10 @@
                     type: 'button',
                     textContent: n.name,
                     ariaPressed: String(k === p),
-                    onclick: () => act('order', { device: v.device, kid: k })
+                    onclick: () => {
+                      c.picked = false;
+                      act('order', { device: v.device, kid: k });
+                    }
                   })
                 )
               ]
@@ -391,7 +417,7 @@
       a.gone
         ? 'It is all deleted. The links no longer work.'
         : a.code === 404
-          ? 'This link isn’t right, or the setup has been deleted. Look for the newest one in your email.'
+          ? 'This link isn’t right, or the setup has been deleted. Look for the newest one you saved, or the one in your email.'
           : whyNot(a),
       !a.gone && a.code !== 404
     );

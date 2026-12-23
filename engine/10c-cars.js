@@ -46,7 +46,7 @@ for (const k of [
   raceOld[k] = RUN[k];
 const raceOn = f =>
   function (...a) {
-    return SET.cars ? f.apply(this, a) : raceOld[f.name].apply(this, a);
+    return SET.raceCars ? f.apply(this, a) : raceOld[f.name].apply(this, a);
   }; // f.name picks the old one
 const raceTurn = (x, z, h) => {
   const c = Math.cos(h),
@@ -55,7 +55,7 @@ const raceTurn = (x, z, h) => {
 }; // from the car's own directions to the track's
 /* ---- free building: one car at a time is "the creature", whichever was touched last ---- */
 const racePark = (G, i) => {
-  const l = B.cars && B.cars[i];
+  const l = B.raceCars && B.raceCars[i];
   if (!l || l === B.beast) return;
   const b = RACECARS[i].at;
   G.premultiply(
@@ -68,18 +68,18 @@ const racePark = (G, i) => {
 Object.assign(B, {
   free() {
     raceOld.free.call(this);
-    this.cars = null;
-    if (!SET.cars) return;
-    this.cars = SET.cars.map((c, i) => {
+    this.raceCars = null;
+    if (!SET.raceCars) return;
+    this.raceCars = SET.raceCars.map((c, i) => {
       if (!i) {
-        this.beast.car = 0;
+        this.beast.raceCar = 0;
         return this.beast;
       }
       const v = Array.isArray(SAVE.free['car-' + i]) ? SAVE.free['car-' + i] : [...c.at, 0];
       return {
         id: 'car-' + i,
         beast: true,
-        car: i,
+        raceCar: i,
         pieces: [],
         x: +v[0],
         y: +v[1],
@@ -93,13 +93,13 @@ Object.assign(B, {
   },
   unfree() {
     raceOld.unfree.call(this);
-    this.cars = null;
+    this.raceCars = null;
   },
   freeDown(x, y) {
-    if (this.cars) {
+    if (this.raceCars) {
       const h = this.hit(rayAt(x, y)),
         p = h && h.ref,
-        l = p && !p.id && this.cars.find((c, i) => SET.cars[i].g === p.g);
+        l = p && !p.id && this.raceCars.find((c, i) => SET.raceCars[i].g === p.g);
       if (l) this.beast = l;
     }
     return raceOld.freeDown.call(this, x, y);
@@ -107,7 +107,7 @@ Object.assign(B, {
   // on a wide board the next spot gets the middle of the screen
   aim(p) {
     raceOld.aim.call(this, p);
-    if (!SET.cars) return;
+    if (!SET.raceCars) return;
     const s = STEPS[Math.min(this.step, STEPS.length - 1)],
       L = p ? [p] : KIT.slice(s.from, s.to),
       c = V3();
@@ -120,14 +120,14 @@ Object.assign(B, {
     }
   },
   freeDraw() {
-    if (this.cars) {
+    if (this.raceCars) {
       const K = 1 - Math.exp(-DT * 14);
-      for (const l of this.cars)
+      for (const l of this.raceCars)
         if (l !== this.beast) {
           l.rv = lerp(l.rv, l.r, K);
           l.yv = lerp(l.yv, l.y, K);
         }
-      if (scene === 'play') RUN.carsDraw();
+      if (scene === 'play') RUN.raceCarsDraw();
     }
     raceOld.freeDraw.call(this);
   }
@@ -161,14 +161,14 @@ const raceNear = (c, i = c.i) => {
 };
 Object.assign(RUN, {
   legsOn: raceOn(function legsOn() {
-    this.cars = [];
-    this.car = null;
+    this.raceCars = [];
+    this.raceCar = null;
     this.legs = null;
     this.stung = NOW;
     const off = new Set();
     B.loose.forEach(l => l.pieces.forEach(p => off.add(p.i)));
-    SET.cars.forEach((def, i) => {
-      const l = B.cars[i],
+    SET.raceCars.forEach((def, i) => {
+      const l = B.raceCars[i],
         g = new Geo(),
         q = (def.q * Math.PI) / 2,
         W4 = [];
@@ -191,7 +191,7 @@ Object.assign(RUN, {
       o.matrixAutoUpdate = false;
       main3.add(o);
       const c = {
-        n: this.cars.length,
+        n: this.raceCars.length,
         def,
         P,
         o,
@@ -215,23 +215,23 @@ Object.assign(RUN, {
         i: null
       };
       c.i = raceNear(c);
-      this.cars.push(c);
+      this.raceCars.push(c);
     });
-    this.lap = { on: false, t: 0, far: 0, n: 0, last: 0, best: +SAVE.lap || 0, flash: -9 };
-    this.going = false;
+    this.raceLap = { on: false, t: 0, far: 0, n: 0, last: 0, best: +SAVE.lap || 0, flash: -9 };
+    this.raceGoing = false;
   }),
   legsOff() {
-    (this.cars || []).forEach(c => {
+    (this.raceCars || []).forEach(c => {
       c.P.forEach(p => hidePiece(p.i, false));
       main3.remove(c.o);
       c.o.free();
     });
-    this.cars = this.car = null;
+    this.raceCars = this.raceCar = null;
     raceOld.legsOff.call(this);
   },
   enter(a) {
     raceOld.enter.call(this, a);
-    if (SET.cars) {
+    if (SET.raceCars) {
       this.raceTip = 0;
       SND.motor(0);
     }
@@ -241,29 +241,29 @@ Object.assign(RUN, {
     raceOld.leave.call(this);
   },
   be(k) {
-    if (this.car) {
-      this.car = null;
+    if (this.raceCar) {
+      this.raceCar = null;
       SND.motor(0);
     }
     raceOld.be.call(this, k);
-    if (!this.cars) return;
-    const b = this.cars.find(c => Math.hypot(c.x - this.p.x, c.z - this.p.z) < 11);
+    if (!this.raceCars) return;
+    const b = this.raceCars.find(c => Math.hypot(c.x - this.p.x, c.z - this.p.z) < 11);
     if (b) {
       this.h = Math.atan2(b.x - this.p.x, b.z - this.p.z);
       this.yaw = this.h + Math.PI;
     }
   },
   /* ---- a person on foot, and the cars they bump into or stand on ---- */
-  carAt(c, x, z) {
+  raceCarAt(c, x, z) {
     const [X, Z] = raceTurn(x - c.x, z - c.z, -c.hd);
     return [X, Z, Math.max(0, Math.abs(X) - 1.05), Math.max(0, Math.abs(Z) - 2.6)];
   },
   boxPush: raceOn(function boxPush(p, y) {
     let hit = false;
     const R = 0.8 + 0.72;
-    for (const c of this.cars) {
+    for (const c of this.raceCars) {
       if (c.fly || y > c.y + 1.75 - 0.45 || y + 2.4 < c.y) continue;
-      const [X, Z, ox, oz] = this.carAt(c, p.x, p.z),
+      const [X, Z, ox, oz] = this.raceCarAt(c, p.x, p.z),
         d = Math.hypot(ox, oz);
       if (d > R - 0.004) continue;
       let mx, mz;
@@ -285,56 +285,56 @@ Object.assign(RUN, {
   }),
   boxFloor: raceOn(function boxFloor(x, z, top) {
     let f = -99;
-    for (const c of this.cars) {
+    for (const c of this.raceCars) {
       if (c.fly) continue;
-      const [, , ox, oz] = this.carAt(c, x, z),
+      const [, , ox, oz] = this.raceCarAt(c, x, z),
         h = c.y + 1.75;
       if (Math.hypot(ox, oz) < 0.9 && h <= top && h > f) {
         f = h;
-        this.roof = c;
+        this.raceRoof = c;
       }
     }
     return f;
   }),
-  carGap(c, p) {
-    const [, , ox, oz] = this.carAt(c, p.x, p.z);
+  raceCarGap(c, p) {
+    const [, , ox, oz] = this.raceCarAt(c, p.x, p.z);
     return Math.hypot(ox, oz) - 0.72;
   },
   around: raceOn(function around() {
     if (this.lift) return null;
-    if (this.ride && this.car) return { label: 'Hop out', fn: () => this.hop() };
+    if (this.ride && this.raceCar) return { label: 'Hop out', fn: () => this.hop() };
     const b = B.beast;
     B.beast = null;
     let a = raceOld.around.call(this);
     B.beast = b;
     let near = null,
       m = 2.6;
-    for (const c of this.cars)
+    for (const c of this.raceCars)
       if (!c.fly && Math.abs(this.p.y - c.y) < 2.6) {
-        const g = this.carGap(c, this.p);
+        const g = this.raceCarGap(c, this.p);
         if (g < m) {
           m = g;
           near = c;
         }
       }
     if (near && a && (a.label === 'Wave' || (a.npc && Math.hypot(a.npc.x - this.p.x, a.npc.z - this.p.z) > m + 1)))
-      a = { label: 'Drive', fn: () => this.getIn(near) };
+      a = { label: 'Drive', fn: () => this.raceGetIn(near) };
     return a;
   }),
-  getIn(c) {
-    this.car = c;
+  raceGetIn(c) {
+    this.raceCar = c;
     c.auto = false;
     c.back = 0;
     c.wake = 1;
     this.climb();
   },
   seat: raceOn(function seat() {
-    const c = this.car,
+    const c = this.raceCar,
       [x, z] = raceTurn(0, -0.35, c.hd);
     return [c.x + x, c.y + 0.28 + Math.sin(c.pit) * 0.35, c.z + z];
   }),
   climb: raceOn(function climb() {
-    if (!this.car) return;
+    if (!this.raceCar) return;
     this.lift = {
       to: this.seat(),
       from: this.p.toArray(),
@@ -343,19 +343,19 @@ Object.assign(RUN, {
       up: 1.8,
       seat: true,
       then: () => {
-        const c = this.car;
+        const c = this.raceCar;
         if (!c) return;
         this.pit = clamp(this.pit, 0.26, 0.5);
         this.ride = this.onBeast = true;
         this.stuck = null;
         c.try = null;
         this.yaw += 6.2832 * Math.round((c.hd + Math.PI - this.yaw) / 6.2832);
-        if (!this.going) {
-          this.going = true;
-          this.start = NOW + 1.2;
+        if (!this.raceGoing) {
+          this.raceGoing = true;
+          this.raceStart = NOW + 1.2;
         }
-        if (this.drove !== c) {
-          this.drove = c;
+        if (this.raceDrove !== c) {
+          this.raceDrove = c;
           this.tell(
             c.def.g === 5
               ? 'The Turnip. Top speed: yes. Push up to go, down to back up, sideways to steer.'
@@ -368,14 +368,14 @@ Object.assign(RUN, {
   }),
   // out on whichever side has room. If nothing has, onto the roof
   hop: raceOn(function hop() {
-    const c = this.car,
+    const c = this.raceCar,
       p = this.p;
     if (!c) {
       this.ride = false;
       return;
     }
     this.ride = this.onBeast = false;
-    this.car = null;
+    this.raceCar = null;
     SND.motor(0);
     SND.lift();
     this.jumps = this.air = 0;
@@ -419,7 +419,7 @@ Object.assign(RUN, {
     this.lift = { to: to || [c.x, c.y + 1.8, c.z], from, t: 0, d: 0.42, up: 1.5 };
   }),
   /* ---- driving ---- */
-  hits(c, x, z, h, y = c.y) {
+  raceHits(c, x, z, h, y = c.y) {
     const open = this.gate > 0.5;
     for (const k of CARK) {
       QF.x = x + Math.sin(h) * k;
@@ -432,7 +432,7 @@ Object.assign(RUN, {
     return false;
   },
   // push the three circles out of whatever they are in. Off-centre pushes turn the car, so it slides along walls by itself
-  shoveCar(c, dx, dz, k, w = 1) {
+  raceShoveCar(c, dx, dz, k, w = 1) {
     const s = Math.sin(c.hd),
       q = Math.cos(c.hd),
       side = dx * q - dz * s,
@@ -441,7 +441,7 @@ Object.assign(RUN, {
     c.z += (dz + side * t * s) * w;
     if (k) c.hd += clamp((side * t) / k, -0.09, 0.09) * w;
   },
-  solve(c) {
+  raceSolve(c) {
     const open = this.gate > 0.5,
       w = this.w;
     let hit = false;
@@ -456,12 +456,12 @@ Object.assign(RUN, {
           const dx = QF.x - x,
             dz = QF.z - z;
           if (Math.hypot(dx, dz) > 0.002) {
-            this.shoveCar(c, dx, dz, k);
+            this.raceShoveCar(c, dx, dz, k);
             any = hit = true;
           }
         }
       }
-      for (const o of this.cars)
+      for (const o of this.raceCars)
         if (o !== c && !o.fly && Math.abs(o.y - c.y) < 1.6 && Math.hypot(o.x - c.x, o.z - c.z) < 7)
           for (const k of CARK)
             for (const j of CARK) {
@@ -475,8 +475,8 @@ Object.assign(RUN, {
                 const m = Math.min(D - d, 0.3) / d,
                   dx = (ax - bx) * m,
                   dz = (az - bz) * m;
-                this.shoveCar(c, dx, dz, k, 0.55);
-                this.shoveCar(o, -dx, -dz, j, 0.45);
+                this.raceShoveCar(c, dx, dz, k, 0.55);
+                this.raceShoveCar(o, -dx, -dz, j, 0.45);
                 o.wake = 1;
                 any = hit = true;
               }
@@ -492,7 +492,7 @@ Object.assign(RUN, {
     return hit;
   },
   // go: -1 to 1. turn: -1 (left) to 1 (right). cap: top speed
-  move(c, dt, go, turn, cap) {
+  raceMove(c, dt, go, turn, cap) {
     const base = Math.abs(c.x) < 24 && Math.abs(c.z) < 28,
       grass = base && c.off > 4.6 && !(c.x < -3 && c.x > -23 && c.z > 16 && c.z < 26) ? 0.66 : 1,
       want = go > 0 ? go * cap * grass : go * 7.5,
@@ -512,13 +512,13 @@ Object.assign(RUN, {
       z0 = c.z;
     c.x += Math.sin(a) * c.v * dt;
     c.z += Math.cos(a) * c.v * dt;
-    if (this.solve(c)) {
+    if (this.raceSolve(c)) {
       const got = ((c.x - x0) * Math.sin(a) + (c.z - z0) * Math.cos(a)) / dt,
         lose = Math.abs(c.v) - Math.max(0, got * Math.sign(c.v || 1));
       if (lose > 0) {
         if (lose > 5 && Math.abs(c.v) > 6 && NOW - (c.bump || -9) > 0.4) {
           c.bump = NOW;
-          if (c === this.car) {
+          if (c === this.raceCar) {
             SND.thud();
             buzz(20);
           } else if (Math.hypot(c.x - this.p.x, c.z - this.p.z) < 24) SND.brick(0.5, 3);
@@ -545,7 +545,7 @@ Object.assign(RUN, {
       if (c.y <= g) {
         c.y = g;
         if (c.vy < -6) {
-          if (c === this.car) {
+          if (c === this.raceCar) {
             SND.thud();
             buzz(25);
           } else SND.brick(0.4, 3);
@@ -567,10 +567,10 @@ Object.assign(RUN, {
     c.i = raceNear(c);
     if (Math.abs(c.v) < 0.02 && !go && !c.air && Math.abs(c.y - g) < 0.02) c.wake = 0;
     else c.wake = 1;
-    if (!isFinite(c.x + c.z + c.y + c.hd)) this.rescue(c, true);
+    if (!isFinite(c.x + c.z + c.y + c.hd)) this.raceRescue(c, true);
   },
   drive: raceOn(function drive(dt, dx, dz, q) {
-    const c = this.car,
+    const c = this.raceCar,
       p = this.p;
     if (!c) {
       this.ride = false;
@@ -592,12 +592,12 @@ Object.assign(RUN, {
           turn = Math.abs(mx) < 0.1 ? 0 : clamp(mx * 1.25, -1, 1);
         }
       }
-      this.move(c, dt, go, turn, c.def.g === 5 ? 14.5 : 16);
-      this.excuse(c);
-      this.freeUp(c, dt, go);
-      this.clock(c, dt);
+      this.raceMove(c, dt, go, turn, c.def.g === 5 ? 14.5 : 16);
+      this.raceExcuse(c);
+      this.raceFreeUp(c, dt, go);
+      this.raceClock(c, dt);
     }
-    this.sound(c, q);
+    this.raceSound(c, q);
     p.set(...this.seat());
     this.v.set(0, 0, 0);
     this.sp = this.air = this.jumps = 0;
@@ -607,7 +607,7 @@ Object.assign(RUN, {
     if (!this.looks.size && (!this.lookT || NOW - this.lookT > 0.6))
       this.yaw += wrapA(c.hd + Math.PI - this.yaw) * (1 - Math.exp(-dt * 3.4));
   }),
-  sound(c, q) {
+  raceSound(c, q) {
     const v = Math.abs(c.v),
       n = Math.min(3, Math.floor(v / 4.6)),
       k = v / 4.6 - n;
@@ -617,7 +617,7 @@ Object.assign(RUN, {
     );
   },
   // pushing and not getting anywhere? Then a small crane sorts it out
-  freeUp(c, dt, go) {
+  raceFreeUp(c, dt, go) {
     const T = c.try;
     if (!T || Math.hypot(c.x - T.x, c.z - T.z) > 3) {
       c.try = { x: c.x, z: c.z, h: c.hd, t: 0, still: 0 };
@@ -626,18 +626,18 @@ Object.assign(RUN, {
     if (Math.abs(go) < 0.2) return;
     T.t += dt;
     if (Math.abs(c.v) < 1.2) T.still += dt;
-    if (T.still > 2.4 || T.t > 6) this.rescue(c);
+    if (T.still > 2.4 || T.t > 6) this.raceRescue(c);
   },
   // the nearest free stretch of track, pointing the right way
-  clear(c, x, z, h) {
+  raceClear(c, x, z, h) {
     return (
-      !this.hits(c, x, z, h, 0.6) &&
-      this.cars.every(o => o === c || Math.hypot(o.x - x, o.z - z) > 5.4) &&
+      !this.raceHits(c, x, z, h, 0.6) &&
+      this.raceCars.every(o => o === c || Math.hypot(o.x - x, o.z - z) > 5.4) &&
       B.loose.every(l => !l.fig || l === this.me || Math.hypot(l.x - x, l.z - z) > 2.8) &&
       (this.ride || Math.hypot(this.p.x - x, this.p.z - z) > 4)
     );
   },
-  rescue(c, bad) {
+  raceRescue(c, bad) {
     const was = c.fly,
       P = racePath(),
       n = P.length,
@@ -646,7 +646,7 @@ Object.assign(RUN, {
     for (let k = 0; k < n / 2 && !to; k += 4)
       for (const i of [i0 + k, i0 - k]) {
         const q = P[((i % n) + n) % n];
-        if (this.clear(c, q.x, q.z, q.h) && (bad || Math.hypot(q.x - c.x, q.z - c.z) > 1.5 || k)) {
+        if (this.raceClear(c, q.x, q.z, q.h) && (bad || Math.hypot(q.x - c.x, q.z - c.z) > 1.5 || k)) {
           to = [q.x, 0.6, q.z, q.h];
           break;
         }
@@ -661,9 +661,9 @@ Object.assign(RUN, {
     c.v = c.vy = c.air = c.st = c.slip = 0;
     c.try = null;
     c.hooks = (c.hooks || 0) + 1;
-    if (c === this.car && !was) {
-      this.lap.on = false;
-      this.lap.far = 0;
+    if (c === this.raceCar && !was) {
+      this.raceLap.on = false;
+      this.raceLap.far = 0;
       SND.lift();
       SND.relay(2);
       buzz(20);
@@ -688,9 +688,9 @@ Object.assign(RUN, {
     c.hd = a[3] + wrapA(b[3] - a[3]) * k;
     c.pit = lerp(c.pit, 0, 0.2);
     c.rol = Math.sin(F.t * 9) * 0.06 * (1 - k);
-    if (!F.late && F.t > F.d * 0.7 && this.cars.some(o => o !== c && Math.hypot(o.x - b[0], o.z - b[2]) < 5)) {
+    if (!F.late && F.t > F.d * 0.7 && this.raceCars.some(o => o !== c && Math.hypot(o.x - b[0], o.z - b[2]) < 5)) {
       F.late = true;
-      this.rescue(c);
+      this.raceRescue(c);
       return;
     }
     if (F.t >= F.d) {
@@ -699,25 +699,25 @@ Object.assign(RUN, {
       c.hd = wrapA(b[3]);
       c.wake = 1;
       c.i = raceNear(c, null);
-      if (c === this.car) SND.thud();
+      if (c === this.raceCar) SND.thud();
     }
   },
   // people hop out of the way, and say so
-  excuse(c) {
+  raceExcuse(c) {
     if (Math.abs(c.v) < 1.5) return;
     for (const l of B.loose)
       if (l.fig && l !== this.me && !l.hop && Math.abs(l.y - c.y) < 1.6) {
         const s = Math.sign(c.v),
           t = 0.16,
           q = { x: l.x - Math.sin(c.hd) * c.v * t, z: l.z - Math.cos(c.hd) * c.v * t };
-        if (Math.min(this.carGap(c, l), this.carGap(c, q)) > 0.95) continue;
-        const [X] = this.carAt(c, l.x, l.z),
+        if (Math.min(this.raceCarGap(c, l), this.raceCarGap(c, q)) > 0.95) continue;
+        const [X] = this.raceCarAt(c, l.x, l.z),
           k0 = X < 0 ? -1 : 1;
         let to = null;
         for (const d of [3.4, 4.6, 6])
           for (const k of [k0, -k0])
             if (!to) {
-              const [a, b] = raceTurn(k * d, clamp(this.carAt(c, l.x, l.z)[1], -2, 2) + s * 0.8, c.hd),
+              const [a, b] = raceTurn(k * d, clamp(this.raceCarAt(c, l.x, l.z)[1], -2, 2) + s * 0.8, c.hd),
                 x = c.x + a,
                 z = c.z + b,
                 f = this.w.floor(x, z, l.y + 1.5, true);
@@ -725,14 +725,14 @@ Object.assign(RUN, {
                 Math.abs(x) < 60 &&
                 f > l.y - 1.5 &&
                 this.fits(x, f + 0.02, z) &&
-                this.cars.every(o => this.carGap(o, { x, z }) > 0.8) &&
+                this.raceCars.every(o => this.raceCarGap(o, { x, z }) > 0.8) &&
                 B.loose.every(m => !m.fig || m === l || Math.hypot(m.x - x, m.z - z) > 1.4)
               )
                 to = [x, f, z];
             }
         if (!to) continue;
         l.hop = { t: 0, from: [l.x, l.y, l.z], to };
-        if (c === this.car || Math.hypot(l.x - this.p.x, l.z - this.p.z) < 12) {
+        if (c === this.raceCar || Math.hypot(l.x - this.p.x, l.z - this.p.z) < 12) {
           SND.who(l.fig);
           const L = [
             'Whoa! Mind the paint!',
@@ -745,7 +745,7 @@ Object.assign(RUN, {
         }
       }
   },
-  hops(dt) {
+  raceHops(dt) {
     for (const l of B.loose)
       if (l.hop) {
         const H = l.hop;
@@ -761,8 +761,8 @@ Object.assign(RUN, {
       }
   },
   /* ---- the lap clock ---- */
-  clock(c, dt) {
-    const L = this.lap,
+  raceClock(c, dt) {
+    const L = this.raceLap,
       P = racePath(),
       n = P.length,
       S = (L.s0 =
@@ -805,7 +805,7 @@ Object.assign(RUN, {
     L.far = 0;
   },
   /* ---- cars that drive themselves, politely ---- */
-  pilot(c, dt) {
+  racePilot(c, dt) {
     const P = racePath(),
       n = P.length,
       at = k => P[(((c.i + Math.round(k * 2)) % n) + n) % n],
@@ -815,7 +815,7 @@ Object.assign(RUN, {
     const bendy = Math.abs(wrapA(far.h - near.h));
     let cap = lerp(12.6, 9.6, clamp(bendy / 0.9)),
       stop = false;
-    const me = this.car,
+    const me = this.raceCar,
       S = this.p;
     if (this.ride && me && me.off < 6) {
       const gap = ((((c.i - me.i) % n) + n * 1.5) % n) - n / 2;
@@ -835,15 +835,15 @@ Object.assign(RUN, {
     };
     if (!this.ride && Math.abs(S.y - c.y) < 3 && !this.onBeast) {
       see(S.x, S.z, 1, 'me');
-      if (this.carGap(c, S) < 2.8) stop = true;
+      if (this.raceCarGap(c, S) < 2.8) stop = true;
     }
-    for (const o of this.cars)
+    for (const o of this.raceCars)
       if (o !== c && !o.fly) for (const k of CARK) see(o.x + Math.sin(o.hd) * k, o.z + Math.cos(o.hd) * k, 1.5);
     for (const l of B.loose) if (l.fig && l !== this.me && Math.abs(l.y - c.y) < 2) see(l.x, l.z, 0.7);
     if (NOW - (c.wantT || -9) > 1.6) c.want = 0;
     c.side = lerp(c.side, c.want || 0, 1 - Math.exp(-dt * 2.4));
     if (stop) {
-      this.move(c, dt, c.v > 0.3 ? -0.4 : 0, 0, 10);
+      this.raceMove(c, dt, c.v > 0.3 ? -0.4 : 0, 0, 10);
       if (c.v < 0) c.v = 0;
       c.still = 0;
       return;
@@ -853,49 +853,49 @@ Object.assign(RUN, {
       turn = clamp(-a * 2.4, -1, 1);
     if (c.back > 0) {
       c.back -= dt;
-      this.move(c, dt, -0.8, -turn, 10);
+      this.raceMove(c, dt, -0.8, -turn, 10);
       return;
     }
     if (Math.abs(a) > 1.4) cap = Math.min(cap, 5);
-    this.move(c, dt, 1, turn, cap);
-    this.excuse(c);
+    this.raceMove(c, dt, 1, turn, cap);
+    this.raceExcuse(c);
     c.still = Math.abs(c.v) < 1.2 ? (c.still || 0) + dt : Math.max(0, (c.still || 0) - dt * 0.5);
     if (c.still > 1.6) {
       c.still = 0;
       c.back = 1.1;
       c.tries = (c.tries || 0) + 1;
-      if (Math.hypot(c.x - S.x, c.z - S.z) < 16) this.honk(c, 0.5);
+      if (Math.hypot(c.x - S.x, c.z - S.z) < 16) this.raceHonk(c, 0.5);
       if (c.tries > 3) {
         c.tries = 0;
-        this.rescue(c);
+        this.raceRescue(c);
       }
     } else if (c.v > 6) c.tries = 0;
   },
-  honk(c, v = 1) {
-    if (NOW - (this.honkT || -9) < 0.25) return;
-    this.honkT = NOW;
+  raceHonk(c, v = 1) {
+    if (NOW - (this.raceHonkT || -9) < 0.25) return;
+    this.raceHonkT = NOW;
     SND.reed(c && c.def.g === 5 ? [50, 45] : [67, 67], 0.16 * v, 0.13);
     for (const l of B.loose)
       if (l.fig && l !== this.me && c && Math.hypot(l.x - c.x, l.z - c.z) < 9) l.r0 == null && (l.r0 = l.r);
   },
   step: raceOn(function step(dt) {
     this.stung = NOW;
-    this.hops(dt);
-    if (this.ride && this.going && NOW > this.start) {
-      this.start = 1e9;
-      for (const c of this.cars) if (c !== this.car && c.def.g !== 5 && c.off < 5) c.auto = true;
+    this.raceHops(dt);
+    if (this.ride && this.raceGoing && NOW > this.raceStart) {
+      this.raceStart = 1e9;
+      for (const c of this.raceCars) if (c !== this.raceCar && c.def.g !== 5 && c.off < 5) c.auto = true;
     }
-    for (const c of this.cars) {
+    for (const c of this.raceCars) {
       const x = c.x,
         y = c.y,
         z = c.z,
         h = c.hd;
       if (c.fly) this.raceFlying(c, dt);
-      else if (this.ride && this.car === c) continue;
-      else if (c.auto) this.pilot(c, dt);
-      else if (c.wake || this.swung !== this.open) this.move(c, dt, 0, 0, 10);
+      else if (this.ride && this.raceCar === c) continue;
+      else if (c.auto) this.racePilot(c, dt);
+      else if (c.wake || this.swung !== this.open) this.raceMove(c, dt, 0, 0, 10);
       else continue;
-      if (this.onBeast && this.roof === c && !this.ride && !this.lift && !this.air) {
+      if (this.onBeast && this.raceRoof === c && !this.ride && !this.lift && !this.air) {
         const [a, b] = raceTurn(this.p.x - x, this.p.z - z, c.hd - h);
         this.p.set(c.x + a, this.p.y + c.y - y, c.z + b);
         this.h += c.hd - h;
@@ -903,14 +903,14 @@ Object.assign(RUN, {
       }
     }
     raceOld.step.call(this, dt);
-    if (!this.raceTip && NOW - this.tip > 27 && !this.drove) {
+    if (!this.raceTip && NOW - this.tip > 27 && !this.raceDrove) {
       this.raceTip = 1;
       this.tell('The cars are fuelled and pointing the right way. Stand beside one and press Drive.');
     }
   }),
   /* ---- the garage doors wait for cars as well ---- */
-  inDoor() {
-    return this.cars.some(c =>
+  raceInDoor() {
+    return this.raceCars.some(c =>
       c.fly
         ? false
         : [2.9, 1.5, 0, -1.5, -2.9].some(k => {
@@ -921,7 +921,7 @@ Object.assign(RUN, {
     );
   },
   pull: raceOn(function pull() {
-    if (this.open && this.inDoor()) {
+    if (this.open && this.raceInDoor()) {
       this.tell('There is a car in the doorway. The doors have seen it. They are not happy.');
       SND.nope();
       return;
@@ -934,14 +934,14 @@ Object.assign(RUN, {
     if (was === this.open) return;
     raceOld.swing.call(this, dt);
     if (this.swung === was) return;
-    if (this.cars.some(c => !c.fly && Math.hypot(c.x + 8, c.z - 21) < 11 && this.hits(c, c.x, c.z, c.hd))) {
+    if (this.raceCars.some(c => !c.fly && Math.hypot(c.x + 8, c.z - 21) < 11 && this.raceHits(c, c.x, c.z, c.hd))) {
       const deep = this.swung;
       this.w.turn(this.halves(was));
-      const already = this.cars.some(c => !c.fly && Math.hypot(c.x + 8, c.z - 21) < 11 && this.hits(c, c.x, c.z, c.hd));
+      const already = this.raceCars.some(c => !c.fly && Math.hypot(c.x + 8, c.z - 21) < 11 && this.raceHits(c, c.x, c.z, c.hd));
       if (already) this.w.turn(this.halves(deep));
       else {
         this.swung = was;
-        if (!this.open && this.inDoor()) this.open = 1;
+        if (!this.open && this.raceInDoor()) this.open = 1;
         if (NOW - (this.waitT || -9) > 5) {
           this.waitT = NOW;
           this.tell('The doors are waiting for the car to move. They swing outwards, so give them room.');
@@ -950,11 +950,11 @@ Object.assign(RUN, {
     }
   }),
   /* ---- pictures ---- */
-  carsDraw() {
-    if (!this.cars) return;
-    for (const c of this.cars) {
+  raceCarsDraw() {
+    if (!this.raceCars) return;
+    for (const c of this.raceCars) {
       const u = c.o.u.uG.value,
-        buzzy = (c === this.car && this.ride) || c.auto ? Math.sin(NOW * 47 + c.n) * 0.012 : 0;
+        buzzy = (c === this.raceCar && this.ride) || c.auto ? Math.sin(NOW * 47 + c.n) * 0.012 : 0;
       u[0].makeTranslation(0, buzzy, 0).multiply(M4().makeRotationZ(clamp(-c.st * c.v * 0.004, -0.08, 0.08)));
       u[5].copy(u[0]).multiply(pivot(0, 1.35, 0.62, 0, 0, clamp(c.st, -1, 1) * 0.7));
       c.W4.forEach(([x, y, z], i) =>
@@ -967,21 +967,21 @@ Object.assign(RUN, {
       c.o.matrix.makeRotationFromEuler(EU.set(c.pit, c.hd, c.rol, 'YXZ')).setPosition(c.x, c.y, c.z);
       EU.order = 'XYZ';
       c.o.matrixWorldNeedsUpdate = true;
-      if (c.fly) this.crane(c);
+      if (c.fly) this.raceCrane(c);
     }
   },
-  crane(c) {
+  raceCrane(c) {
     const a = project(c.x, c.y + 2, c.z);
     ln(a[0], a[1], a[0], -10, '#fff', 0.8, 3);
     ring(a[0], a[1], 7, GOLD, 4);
   },
   hud: raceOn(function hud() {
     raceOld.hud.call(this);
-    if (!this.cars) return;
-    const L = this.lap,
+    if (!this.raceCars) return;
+    const L = this.raceLap,
       tip = (this.msg && NOW - this.msgT < 5) || NOW - this.tip < 27,
       f = v => v.toFixed(1);
-    if (this.ride && this.car) {
+    if (this.ride && this.raceCar) {
       const y = tip && !wide ? (this.pickWho ? 300 : 168) : 78,
         hot = NOW - L.flash < 3,
         w = 158;
@@ -997,14 +997,14 @@ Object.assign(RUN, {
       dot(X + d / 2, Y + d / 2, d / 2, held.horn ? RED : NAVY, 0.8);
       ring(X + d / 2, Y + d / 2, d / 2, '#fff', 2, 0, 6.3, 0.9);
       text('Horn', X + d / 2, Y + d / 2 + 6, 18, { al: 'center', w: 700 });
-      button('horn', 'Horn', X, Y, d, d, () => this.honk(this.car), { draw: false, quiet: true });
+      button('horn', 'Horn', X, Y, d, d, () => this.raceHonk(this.raceCar), { draw: false, quiet: true });
     }
   })
 });
 {
   const key = RUN.key;
   RUN.key = function (k) {
-    if (this.cars && this.ride && this.car && k.toLowerCase() === 'h') return this.honk(this.car);
+    if (this.raceCars && this.ride && this.raceCar && k.toLowerCase() === 'h') return this.raceHonk(this.raceCar);
     key.call(this, k);
   };
 }

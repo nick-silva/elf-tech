@@ -126,8 +126,9 @@ function button(id, label, x, y, w, h, fn, o = {}) {
     el.id = 'b-' + id;
     el.addEventListener('click', e => {
       e.stopPropagation();
+      if (e.detail) el.blur();
       SND.start();
-      if (b.fn && !b.o.off) {
+      if (b.fn && !b.o.off && !wipeTo) {
         if (!b.o.quiet) SND.tap();
         b.fn();
       }

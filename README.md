@@ -42,7 +42,7 @@ Maple and Otis are made up.
 | --- | --- |
 | ![The setup wizard, asking what Santa has noticed about Maple](docs/pictures/setup.webp) **The setup.** Three questions, with a live look at what the child will see. | ![The Elf Tech front door, with a dotted globe and northern lights](docs/pictures/door.webp) **The front door.** This is what opens when the child scans the code. |
 | ![A red signal climbing across a dotted globe towards the North Pole](docs/pictures/signal.webp) **The signal.** It travels from their part of the world to the Pole. | ![Rows of elves at work, with a message from Santa to Maple](docs/pictures/santa.webp) **Santa on the line.** Every word is yours to change. |
-| ![A shelf of boxes, each with a picture of the set inside](docs/pictures/shelf.webp) **A shelf of sets.** 302 to 467 pieces each, and nothing gets lost when they swap. | ![Twelve numbered bags in front of a set's box](docs/pictures/bags.webp) **Numbered bags.** Pick one, burst it, and the pieces sort themselves. |
+| ![A shelf of boxes, each with a picture of the set inside](docs/pictures/shelf.webp) **A shelf of sets.** 301 to 467 pieces each, and nothing gets lost when they swap. | ![Twelve numbered bags in front of a set's box](docs/pictures/bags.webp) **Numbered bags.** Pick one, burst it, and the pieces sort themselves. |
 | ![A half-built pyramid with the pieces for this step laid out](docs/pictures/build.webp) **Building.** Tap a piece to see where it goes. | ![A green elf seen from behind, running up a stone path to the castle gate](docs/pictures/playmode.webp) **Play mode.** Pick a figure and run around the set you built. |
 
 ## The sets

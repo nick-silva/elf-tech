@@ -1,0 +1,113 @@
+// node test/setup.js   Goes through the setup wizard in a real Chrome. See browser.js for what it needs.
+const fs = require('fs'),
+  assert = require('assert'),
+  { net, dir, base, nap, errors, start } = require('./browser.js');
+let n = 0,
+  bad = 0,
+  p = null;
+const test = async (name, f) => {
+  net.rule = null;
+  try {
+    await f();
+    n++;
+    console.log('ok  ' + name);
+  } catch (e) {
+    bad++;
+    console.log(`BAD ${name}\n    ${e.message.replace(/\n+/g, '\n    ').slice(0, 700)}`);
+  }
+  if (p) await p.close();
+  p = null;
+};
+(async () => {
+  const newPage = await start(),
+    on = id => `!!document.getElementById('${id}').offsetParent`,
+    type = (q, i, text) =>
+      p.run(`(e => { e.value = ${JSON.stringify(text)}; e.dispatchEvent(new Event('input')) })(document.querySelectorAll('${q}')[${i}])`),
+    box = i => p.run(`document.querySelectorAll('#form textarea')[${i}].value`),
+    asks = `(e => !dispatchEvent(e))(new Event('beforeunload', { cancelable: true }))`,
+    families = () => fs.readdirSync(dir + '/data/families').length;
+  const open = async size => {
+    p = await newPage(base + 'setup/#c', size);
+    await p.until(`document.readyState === 'complete' && ${on('open')}`);
+    await p.press('#start');
+    await p.until(on('ask-step'));
+  };
+  const next = async title => {
+    await p.press('#next');
+    await p.until(`document.getElementById('step-title').textContent.startsWith('${title}')`);
+  };
+
+  await test('a space after the name stays out of Santa’s greeting', async () => {
+    await open();
+    await type('#form input', 0, 'Maple ');
+    await next('What has');
+    await next('What does');
+    assert.match(await box(0), /^Hello, Maple\. Santa/);
+  });
+  await test('correcting the name or the badge also corrects Santa’s other words, and keeps the ones that were changed', async () => {
+    await open();
+    await type('#form input', 0, 'Mapel');
+    await next('What has');
+    await next('What does');
+    await type('#form textarea', 2, 'I need a builder who hums.');
+    await p.press('#back');
+    await p.run(`document.querySelector('#form input[type=checkbox]').click()`); // the list was late, which adds a line
+    await p.press('#back');
+    await type('#form input', 0, 'Maple');
+    await next('What has');
+    await next('What does');
+    assert.match(await box(0), /^Hello, Maple\./);
+    assert.match(await box(2), /that list/);
+    assert.equal(await box(3), 'I need a builder who hums.');
+  });
+  await test('a badge line of their own may be named like one of the buttons', async () => {
+    await open();
+    await type('#form input', 0, 'Maple');
+    await next('What has');
+    await p.press('.chips button[aria-pressed=true]');
+    for (const t of ['R', 'Reading']) await type('#form .pair input', 0, t);
+    for (const t of ['t', 'to', 'top']) await type('#form .pair input', 1, t);
+    assert.deepEqual(await p.run(`[...document.querySelectorAll('.scan dt')].map(e => e.textContent)`), [
+      'Curiosity',
+      'Helping at home',
+      'Reading'
+    ]);
+  });
+  await test('when the answer to Finish gets lost, trying again makes one family, and leaving asks first', async () => {
+    await open();
+    await type('#form input', 0, 'Maple');
+    await next('What has');
+    await next('What does');
+    await p.press('#next');
+    await p.until(on('review'));
+    const was = families();
+    let lose = true;
+    net.rule = { after: (b, what) => (what === 'create' && lose ? 'drop' : null) };
+    await p.press('#make');
+    await p.until(`/not answering/.test(document.getElementById('make-bad').textContent)`);
+    lose = false;
+    await p.press('#make');
+    await p.until(on('done'));
+    assert.equal(families(), was + 1);
+    assert(await p.run(asks), 'leaves without asking, with the only copy of the links');
+    await p.press('#office-link button');
+    await nap(50);
+    assert(!(await p.run(asks)), 'still asks after the link was copied');
+  });
+  await test('the sorry page fits a phone', async () => {
+    fs.writeFileSync(dir + '/config.php', "<?php return ['invite' => 'c', 'setups_open' => false];");
+    await nap(2100); // PHP may remember the old file for two seconds
+    p = await newPage(base + 'setup/#c', [390, 700]);
+    await p.until(`${on('sorry')} && document.querySelector('#sorry img').complete`);
+    assert(await p.run(`(i => i.width <= innerWidth && Math.abs(i.height / i.width - 753 / 900) < 0.02)(document.querySelector('#sorry img'))`));
+  });
+  if (errors.length) {
+    bad++;
+    console.log('BAD errors on the page', errors);
+  }
+  console.log(bad ? `${bad} setup checks FAILED` : `${n} setup checks passed`);
+  process.exit(bad ? 1 : 0);
+})().catch(e => {
+  console.error('FAILED', e.message);
+  process.exit(1);
+});

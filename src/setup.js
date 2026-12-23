@@ -8,7 +8,9 @@
     byLink = false,
     made = null,
     busy = false,
-    canMail = false;
+    canMail = false,
+    safe = false; // the links were emailed, copied or opened
+  const secret = secretWord(26); // the private half of the grown-up's key, made here so that a second try finds the same family
   const region = regionPicker('region');
   const show = (id, focus) => {
     for (const s of document.querySelectorAll('main > div')) s.hidden = s.id !== id;
@@ -163,10 +165,14 @@
           : a.code === 429
             ? 'No more emails can be sent for now. Copy the links below and keep them somewhere safe.'
             : 'The email could not be sent. Your setup is fine, so copy the links below and keep them somewhere safe.';
+    if (a.ok) safe = true;
     if (a.code === 429) $('again').hidden = true;
     $('only-here').textContent =
       a.ok && !a.pretend ? 'It is in the email too.' : 'Copy it somewhere safe now, because it can’t be looked up later.';
   }
+  $('office-link').addEventListener('click', e => {
+    if (e.target.closest('button, a')) safe = true;
+  });
   $('again').onsubmit = e => {
     e.preventDefault();
     send($('email2').value.trim());
@@ -285,13 +291,13 @@
     busy = true;
     $('make').disabled = true;
     $('make-bad').textContent = '';
-    const a = await ELF.call('create', { invite, start: regionOf(region), kids: forms.map(f => f.value()) });
+    const a = await ELF.call('create', { invite, secret, start: regionOf(region), kids: forms.map(f => f.value()) });
     busy = false;
     $('make').disabled = false;
     if (noRoom(a)) return sorry(a.code === 507 ? 'full' : 'closed');
     if (!a.ok) {
       $('make-bad').textContent =
-        a.code === 422 ? 'Some of the words can’t be used. Take out links and symbols, then try again.' : whyNot(a);
+        a.code === 422 && a.why !== 'kids' ? 'Some of the words can’t be used. Take out links and symbols, then try again.' : whyNot(a);
       return;
     }
     links(a);
@@ -303,10 +309,11 @@
     }
   };
   addEventListener('beforeunload', e => {
-    if (forms.length && !made) e.preventDefault();
+    if (forms.length && !safe) e.preventDefault();
   });
   show('open');
   ELF.call('room', {}).then(a => {
+    if (a.ok && a.keep) $('keep-days').textContent = a.keep;
     if (a.ok && a.room === false && !made) sorry(a.why);
   });
 }
