@@ -6,7 +6,7 @@ Plain JavaScript in the browser and plain PHP on the server. Nothing to install,
 
 | Folder | What it holds |
 | --- | --- |
-| `engine/` | The 3D workshop. `2-set.js`, `2b-skyguard.js` and `2c-emberkeep.js` are the three sets, `7-intro.js` is the opening, `8-build.js` the building, `9-play.js` free building and `10-run.js` play mode. `order.json` lists the order they load in |
+| `engine/` | The 3D workshop. `2-set.js`, `2b-skyguard.js` and `2c-emberkeep.js` are the three sets, `7-intro.js` is the opening, `8-build.js` the building, `9-play.js` free building, `10-run.js` play mode and `10b-roam.js` the walking scorpion. `order.json` lists the order they load in |
 | `src/config.js` | The words and settings around the engine, such as the elf's name |
 | `src/play.js` | Reads the child's link, fetches their setup and starts the engine |
 | `src/setup.*` | The setup wizard |

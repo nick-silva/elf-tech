@@ -144,6 +144,7 @@ SETS.emberkeep = {
       [1.5, 2.6]
     ]
   },
+  lever: { at: [2.6, 0.4, 15.4], say: ['Open', 'Close'] },
   gate: { types: ['port'], at: [0, 3, 0.4], r: 5, drop: 5 },
   lifts: [
     [-4.2, 1, -8],

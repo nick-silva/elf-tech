@@ -1,5 +1,9 @@
 /* ===== free building: everything comes loose, and the little people are ready to move ===== */
 const POSES = ['Standing', 'Arms up', 'Waving', 'Mummy walk', 'Asleep'];
+// an arm raised up and out from the shoulder. s: -1 or 1 for the side, k: 0 hanging down, 1 straight out and up. The free hand (side -1) does the waving, so gear stays put
+const raise = (s, k, sway = 0) => [s * k * (1.62 + sway), 0, -s * k * 0.3],
+  waving = t => raise(-1, 1, Math.sin(t * 8) * 0.24),
+  HAND = [0.93, 0.67, 0];
 Object.assign(B, {
   free() {
     this.clear();
@@ -142,7 +146,13 @@ Object.assign(B, {
     if (l.on) {
       const f = this.figOf(l.on),
         G = f.o.u.uG.value;
-      return this.matOf(f, live).multiply(l.item === 'hat' ? G[0].clone().multiply(M4().makeTranslation(0, 1.6, 0)) : G[2]);
+      return this.matOf(f, live).multiply(
+        l.item === 'hat'
+          ? G[0].clone().multiply(M4().makeTranslation(0, 1.6, 0))
+          : f.pa
+            ? G[2].clone().multiply(pivot(...HAND, 0, 0, -f.pa[3]))
+            : G[2]
+      );
     }
     const m = M4()
       .makeRotationY(((live ? l.rv : l.r) * Math.PI) / 4)
@@ -563,19 +573,22 @@ Object.assign(B, {
           const G = o.u.uG.value,
             t = NOW,
             P = l.pose,
-            A = [
-              [0, 0, 0, 0],
-              [2.1, 0, -2.1, 0],
-              [0, 0, -2 - Math.sin(t * 9) * 0.3, 0],
-              [0, -1.5 + Math.sin(t * 3) * 0.12, 0, -1.5 + Math.cos(t * 3) * 0.12],
-              [0, 0, 0, 0]
-            ][P];
+            A =
+              P === 1
+                ? [...raise(-1, 1, Math.sin(t * 2.5) * 0.06), ...raise(1, 1, Math.sin(t * 2.5) * 0.06)]
+                : P === 2
+                  ? [...waving(t), 0, 0, 0]
+                  : P === 3
+                    ? [0, -1.5 + Math.sin(t * 3) * 0.12, 0, 0, -1.5 + Math.cos(t * 3) * 0.12, 0]
+                    : [0, 0, 0, 0, 0, 0];
+          l.pa = l.pa ? l.pa.map((v, i) => lerp(v, A[i], K)) : A.slice();
+          const Q = l.pa; // each arm: out, forward, round. They glide from pose to pose
           G[0].identity();
           if (P === 4) G[0].copy(M4().makeTranslation(0, 0.6, 1)).multiply(M4().makeRotationX(-Math.PI / 2));
           else if (P === 3) G[0].copy(M4().makeRotationZ(Math.sin(t * 3) * 0.1));
           else if (l === PK && !l.air) G[0].copy(M4().makeTranslation(0, Math.abs(Math.sin(t * 5)) * 0.12, 0));
-          G[1].copy(G[0]).multiply(pivot(-0.45, 1.38, 0, A[1], 0, A[0]));
-          G[2].copy(G[0]).multiply(pivot(0.45, 1.38, 0, A[3], 0, A[2]));
+          G[1].copy(G[0]).multiply(pivot(-0.45, 1.38, 0, Q[1], Q[2], Q[0]));
+          G[2].copy(G[0]).multiply(pivot(0.45, 1.38, 0, Q[4], Q[5], Q[3]));
         }
         o.matrix.copy(this.matOf(l, true));
         o.matrixWorldNeedsUpdate = true;

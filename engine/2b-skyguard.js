@@ -159,6 +159,7 @@ SETS.skyguard = {
       [2, -2]
     ]
   },
+  lever: { at: [1.5, 0.4, 15], say: ['Open', 'Close'] },
   gate: { types: ['gdoor'], at: [-6, 2.5, 0.4], r: 5, drop: 4.6 },
   lifts: [
     [-8.4, 1, -7.6],

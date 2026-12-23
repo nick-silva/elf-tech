@@ -138,8 +138,12 @@ SETS.scorpion = {
     const w = o.wake,
       b = M4().makeTranslation(0, w * (0.15 + 0.1 * Math.sin(NOW * 3)), w * 1.4 + o.hit * 0.8);
     G[3].copy(b);
-    G[4].copy(b).multiply(pivot(0, 3, 7.2, w * 0.12 * Math.sin(NOW * 2.2) + o.hit * 0.75, 0, w * 0.12 * Math.sin(NOW * 1.7)));
-    const c = w * 0.22 * Math.sin(NOW * 2.6) + o.hit * 0.3;
+    G[4]
+      .copy(b)
+      .multiply(
+        pivot(0, 3, 7.2, w * 0.12 * Math.sin(NOW * 2.2) + o.hit * 0.75 - (o.lean || 0), 0, w * 0.12 * Math.sin(NOW * 1.7))
+      );
+    const c = w * 0.22 * (o.calm || 1) * Math.sin(NOW * 2.6) + o.hit * 0.3;
     G[5].copy(b).multiply(pivot(-1.6, 2.3, 15.9, 0, c, 0));
     G[6].copy(b).multiply(pivot(1.6, 2.3, 15.9, 0, -c, 0));
     G[7]
@@ -152,8 +156,24 @@ SETS.scorpion = {
     r: 6.4,
     name: 'The golden scorpion',
     part: 'the scorpion',
-    bite: 'It poked back. The sting is foam. Mostly foam.'
+    bite: 'It poked back. The sting is foam. Mostly foam.',
+    // what a runner bumps into, as plain rounded boxes [x, z, half width, half depth, top], measured from its middle. Nothing here can pinch
+    legs: ['thigh', 'shin'],
+    seat: [0, 3.55, 0.4],
+    range: [-12, 30, 14, 60],
+    drive: 'You are driving a scorpion. Your left thumb steers. Please indicate before turning.',
+    solid: [
+      [0, 0.7, 4.9, 2.9, 3],
+      [0, 0.8, 1.5, 4, 3.85],
+      [0, 5.9, 1.4, 1.6, 3.5],
+      ...[-1, 1].flatMap(s => [
+        [s * 3, 5.6, 2.2, 1.7, 3],
+        [s * 4.6, 8.2, 0.6, 1.8, 3],
+        [s * 4.7, 10.9, 0.8, 2.3, 2.95]
+      ])
+    ]
   },
+  lever: { at: [7.4, 0.4, 14.6], say: ['Open', 'Close'] },
   gate: { types: ['door'], at: [0, 5, 0.4], r: 6, drop: 2.7 },
   cogs: [
     [0, 2.2, 24],

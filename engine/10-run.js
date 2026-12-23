@@ -286,9 +286,109 @@ class World {
     return best;
   }
 }
+// the whole place: what stands still, and the two front halves that can swing. Those are asked in their own frame, so a turned wall is still an exact wall
+class Place {
+  constructor(still, halves) {
+    this.still = still;
+    this.parts = [{ w: still }, ...halves.filter(h => h.w.fl.length)];
+    this.parts.forEach(h => {
+      if (h.g) {
+        h.M = M4();
+        h.I = M4();
+      }
+    });
+    this.top = this.parts[0];
+  }
+  get fl() {
+    return this.parts.reduce((a, h) => a + h.w.fl.length, 0);
+  }
+  turn(G) {
+    for (const h of this.parts)
+      if (h.g) {
+        h.M.copy(G[h.g]);
+        h.I.copy(h.M).invert();
+        h.on = Math.abs(h.M.elements[0] - 1) > 1e-7;
+      }
+  }
+  push(p, y, r, open) {
+    let hit = false;
+    for (const h of this.parts) {
+      if (!h.on) {
+        hit = h.w.push(p, y, r, open) || hit;
+        continue;
+      }
+      PL.set(p.x, y, p.z).applyMatrix4(h.I);
+      if (h.w.push(PL, y, r, open)) {
+        PL.applyMatrix4(h.M);
+        p.x = PL.x;
+        p.z = PL.z;
+        hit = true;
+      }
+    }
+    return hit;
+  }
+  floor(x, z, top, open) {
+    let best = -99;
+    for (const h of this.parts) {
+      let X = x,
+        Z = z;
+      if (h.on) {
+        PL.set(x, 0, z).applyMatrix4(h.I);
+        X = PL.x;
+        Z = PL.z;
+      }
+      const f = h.w.floor(X, Z, top, open);
+      if (f > best || h === this.parts[0]) {
+        best = Math.max(best, f);
+        this.ny = h.w.ny;
+        this.hot = h.w.hot;
+        this.top = h;
+      }
+    }
+    return best;
+  }
+  ray(o, d, max, need, open) {
+    for (const h of this.parts)
+      max = h.on
+        ? Math.min(max, h.w.ray(PO.copy(o).applyMatrix4(h.I), PD.copy(d).transformDirection(h.I), max, need, open))
+        : Math.min(max, h.w.ray(o, d, max, need, open));
+    return max;
+  }
+  // every triangle's square on the ground and its height. The halves count everywhere they can swing
+  each(f) {
+    const G = Array.from({ length: 8 }, M4),
+      v = V3();
+    for (const h of this.parts)
+      for (const k of h.g ? [0, 0.2, 0.4, 0.6, 0.8, 1] : [0]) {
+        if (h.g) SET.moves(G, { open: k, cap: 0, wake: 0, hit: 0 });
+        const T = h.w.tri;
+        for (let i = 0; i < T.length; i += 9) {
+          let a = 1e9,
+            b = 1e9,
+            c = -1e9,
+            d = -1e9,
+            y = -1e9;
+          for (let j = 0; j < 9; j += 3) {
+            v.set(T[i + j], T[i + j + 1], T[i + j + 2]);
+            if (h.g) v.applyMatrix4(G[h.g]);
+            a = Math.min(a, v.x);
+            b = Math.min(b, v.z);
+            c = Math.max(c, v.x);
+            d = Math.max(d, v.z);
+            y = Math.max(y, v.y);
+          }
+          f(a, b, c, d, y);
+        }
+      }
+  }
+}
+const PL = V3(),
+  PO = V3(),
+  PD = V3();
 const TRI = new THREE.Triangle(),
   QP = V3(),
   QC = V3(),
+  QF = { x: 0, z: 0 },
   RAY = new THREE.Ray();
 const bare = p => {
   const L = local(p);
@@ -326,6 +426,8 @@ Object.assign(RUN, {
     this.bub = null;
     this.pickWho = false;
     this.lift = null;
+    this.msg = null;
+    this.far = 0;
     this.gate = 0;
     this.stung = -9;
     this.idle = 0;
@@ -357,17 +459,29 @@ Object.assign(RUN, {
       this.cogs.free();
       this.cogs = null;
     }
-    this.doors.forEach(d => {
-      main3.remove(d.o);
-      d.o.free();
-      hidePiece(d.p.i, false);
-    });
-    this.doors = [];
+    this.strip();
     B.loose.forEach(l => {
       l.o.visible = true;
     });
     B.leave();
     this.keys.clear();
+  },
+  // the parts play mode borrowed go back into the kit, also when the workshop swaps the set under his feet
+  strip() {
+    (this.doors || []).forEach(d => {
+      main3.remove(d.o);
+      d.o.free();
+      hidePiece(d.p.i, false);
+    });
+    this.doors = [];
+    if (this.lever) {
+      main3.remove(this.lever);
+      this.lever.free();
+      this.lever = null;
+    }
+    this.legsOff();
+    this.ride = this.onBeast = false;
+    this.open = this.swung = 0;
   },
   // whoever he was stays where he stopped
   settle() {
@@ -379,7 +493,16 @@ Object.assign(RUN, {
       const w = B.worn(this.who, t);
       if (w) w.o.visible = true;
     }
-    if (Math.abs(this.p.x) < ax && this.p.z > z0 && this.p.z < z1 && this.p.y > -0.3 && !this.lift) {
+    if (
+      !this.ride &&
+      !this.onBeast &&
+      !(this.w && this.w.top.g && this.swung) &&
+      Math.abs(this.p.x) < ax &&
+      this.p.z > z0 &&
+      this.p.z < z1 &&
+      this.p.y > -0.3 &&
+      !this.lift
+    ) {
       l.x = this.p.x;
       l.z = this.p.z;
       l.y = l.yv = Math.max(0, this.p.y);
@@ -392,6 +515,8 @@ Object.assign(RUN, {
     }
   },
   be(k) {
+    this.ride = this.onBeast = false;
+    this.lift = null;
     if (this.o) {
       this.settle();
       main3.remove(this.o);
@@ -412,7 +537,7 @@ Object.assign(RUN, {
     drawPiece(g, part('fighead'));
     if (hat) drawPiece(g, hat.pieces[0]);
     g.at();
-    g.grp = 2;
+    g.grp = 6;
     if (gear) drawPiece(g, gear.pieces[0]);
     this.o = thing(g, { uLA: 0.6 });
     this.o.matrixAutoUpdate = false;
@@ -424,6 +549,8 @@ Object.assign(RUN, {
     this.p.set(l.x, Math.max(l.y, 0) + 0.05, l.z);
     this.v.set(0, 0, 0);
     this.safe = this.p.clone();
+    this.trail = [];
+    this.stuck = this.hook = null;
     const m = SET.view.mid;
     this.h = Math.atan2(m[0] - l.x, (SET.view.heart || 0) - l.z);
     if (Math.hypot(l.x, l.z - (SET.view.heart || 0)) < 9) this.h = 0;
@@ -440,6 +567,7 @@ Object.assign(RUN, {
   },
   solid() {
     const w = new World(),
+      W2 = [w, new World(), new World()],
       G = Array.from({ length: 8 }, M4);
     SET.moves(G, { open: 0, cap: 0, wake: 0, hit: 0 });
     if (B.beast) {
@@ -448,6 +576,10 @@ Object.assign(RUN, {
     }
     const loose = new Set();
     B.loose.forEach(l => l.pieces.forEach(p => loose.add(p.i)));
+    if (B.beast && SET.beast.solid)
+      KIT.forEach(p => {
+        if (SET.beast.groups.includes(p.g)) loose.add(p.i);
+      });
     const gate = SET.gate;
     this.doors = [];
     for (const p of KIT) {
@@ -457,7 +589,7 @@ Object.assign(RUN, {
           (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z) > 1.4 &&
           !['pole', 'trunk', 'leaves', 'post', 'shin', 'thigh', 'claw'].includes(p.t),
         door = gate && gate.types.includes(p.t);
-      w.add(
+      (W2[p.g] || w).add(
         bare(p),
         G[p.g].clone().multiply(
           M4()
@@ -468,8 +600,7 @@ Object.assign(RUN, {
       );
       if (door) {
         const o = pieceThing(p, { uLA: 0.55 });
-        o.position.set(p.x, p.y, p.z);
-        o.rotation.y = (p.r * Math.PI) / 2;
+        o.matrixAutoUpdate = false;
         main3.add(o);
         hidePiece(p.i, true);
         this.doors.push({ p, o });
@@ -477,7 +608,263 @@ Object.assign(RUN, {
     }
     for (const l of B.loose) if (!l.fig && !l.item && !DECOR.has(l.pieces[0].t)) w.add(bare(l.pieces[0]), B.matOf(l), 0);
     w.add(bench.g.p, M4(), 1);
-    this.w = w.seal();
+    const lv = SET.lever;
+    this.lever = null;
+    if (lv) {
+      const g = new Geo();
+      g.at(...lv.at);
+      g.color(RED).cyl(0, 0, 0, 0.95, 0.8, 0.5, 18);
+      g.color(GOLD).cyl(0, 0.5, 0, 0.62, 0.5, 0.9, 14);
+      w.add(g.p.slice(), M4(), 0);
+      g.color('#23262e').box(0, 1.3, 0, 0.3, 0.24, 0.9);
+      g.grp = 1;
+      g.at(lv.at[0], lv.at[1] + 1.35, lv.at[2]);
+      g.color('#8c97a6').cyl(0, 0, 0, 0.1, 0.1, 1.3, 8);
+      g.color(RED).ball(0, 1.45, 0, 0.3, 12);
+      g.at();
+      g.grp = 0;
+      const o = thing(g, { uLA: 0.6 });
+      main3.add(o);
+      this.lever = o;
+    }
+    this.w = new Place(
+      w.seal(),
+      W2.slice(1).map((q, i) => ({ w: q.seal(), g: i + 1 }))
+    );
+    this.open = 0;
+    this.swung = 0;
+    this.w.turn(this.halves(0));
+    this.legsOn();
+  },
+  halves(k) {
+    const G = (this.HG = this.HG || Array.from({ length: 8 }, M4));
+    SET.moves(G, { open: ease(k), cap: 0, wake: 0, hit: 0 });
+    return G;
+  },
+  // the front swings. Whoever stands on it rides along, and it waits for anybody it would squeeze
+  swing(dt) {
+    if (this.swung === this.open) return;
+    const p = this.p,
+      w = this.w,
+      was = this.swung,
+      at = [p.x, p.z, this.h],
+      n = this.open ? Math.min(1, was + dt / 2.6) : Math.max(0, was - dt / 2.6),
+      on = !this.air && !this.onBeast && !this.lift && w.floor(p.x, p.z, p.y + 0.1, false) > p.y - 0.15 && w.top.g ? w.top : null,
+      tight = !this.fits(...p.toArray());
+    if (on) PL.copy(p).applyMatrix4(on.I);
+    w.turn(this.halves(n));
+    if (on) {
+      PL.applyMatrix4(on.M);
+      p.x = PL.x;
+      p.z = PL.z;
+      this.stuck = null;
+    }
+    if (!tight && !this.lift && (this.shove(p, p.y) || Math.hypot(p.x - at[0], p.z - at[1]) > (on ? 1.2 : 0.7))) {
+      p.x = at[0];
+      p.z = at[1];
+      w.turn(this.halves(was));
+      if (NOW - (this.waitT || -9) > 5) {
+        this.waitT = NOW;
+        this.tell('The front is waiting for you to step out of the way. It has manners.');
+      }
+      return;
+    }
+    this.swung = n;
+    if (n === this.open) {
+      SND.thud();
+      buzz(20);
+    }
+  },
+  pull() {
+    this.open = 1 - this.open;
+    SND.stone();
+    SND.relay(1);
+    buzz([15, 30, 15]);
+    if (B.beast) B.beast.wait = Math.min(B.beast.wait || 0, NOW);
+    this.tell(this.open ? 'Front halves unlocked. Mind your toes.' : 'Closing up. Anyone inside is now a tour group.');
+  },
+  // the creature: walls and floors from its boxes, wherever it stands and whichever way it faces
+  box(p, f) {
+    const b = B.beast,
+      S = b && SET.beast.solid;
+    if (!S) return;
+    const a = (b.rv * Math.PI) / 4,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      dx = p.x - b.x,
+      dz = p.z - b.z,
+      x = dx * c - dz * s,
+      z = dx * s + dz * c;
+    for (const q of S) {
+      const ex = x - q[0],
+        ez = z - q[1],
+        ox = Math.max(Math.abs(ex) - q[2], 0) * Math.sign(ex),
+        oz = Math.max(Math.abs(ez) - q[3], 0) * Math.sign(ez),
+        d = Math.hypot(ox, oz);
+      if (d > 0.85) continue;
+      const r = f(q, d, ex, ez, ox, oz);
+      if (r) {
+        p.x += r[0] * c + r[1] * s;
+        p.z += -r[0] * s + r[1] * c;
+        return true;
+      }
+    }
+  },
+  boxPush(p, y) {
+    let hit = false;
+    for (
+      let i = 0;
+      i < 4 &&
+      this.box(p, (q, d, ex, ez, ox, oz) => {
+        const R = 0.82;
+        if (d > R - 0.004 || y > B.beast.yv + q[4] - 0.45 || y + 2.4 < B.beast.yv) return null;
+        if (d > 1e-4) return [(ox / d) * (R - d), (oz / d) * (R - d)];
+        const a = q[2] + R - Math.abs(ex),
+          b = q[3] + R - Math.abs(ez);
+        return a < b ? [(ex < 0 ? -1 : 1) * a, 0] : [0, (ez < 0 ? -1 : 1) * b];
+      });
+      i++
+    )
+      hit = true;
+    return hit;
+  },
+  boxFloor(x, z, top) {
+    let f = -99;
+    QF.x = x;
+    QF.z = z;
+    this.box(QF, (q, d) => {
+      const h = B.beast.yv + q[4];
+      if (d < 0.5 && h <= top) f = Math.max(f, h);
+    });
+    return f;
+  },
+  // walls push him out. True means two of them are pushing against each other: he does not fit there
+  shove(p, y) {
+    const w = this.w,
+      open = this.gate > 0.5;
+    for (let i = 0; i < 5; i++) {
+      const x = p.x,
+        z = p.z,
+        a = w.push(p, y + 0.92, 0.42, open),
+        b = w.push(p, y + 1.5, 0.38, open),
+        c = this.boxPush(p, y);
+      if ((!a && !b && !c) || Math.hypot(p.x - x, p.z - z) < 0.012) return false;
+    }
+    return true;
+  },
+  ground(x, z, top) {
+    const w = this.w,
+      f = w.floor(x, z, top, this.gate > 0.5),
+      b = this.boxFloor(x, z, top);
+    this.onBeast = b > f;
+    if (this.onBeast) {
+      w.ny = 1;
+      w.hot = 0;
+    }
+    return Math.max(b, f);
+  },
+  fits(x, y, z) {
+    QF.x = x;
+    QF.z = z;
+    return !this.shove(QF, y) && Math.hypot(QF.x - x, QF.z - z) < 0.3;
+  },
+  pinch(x, y, z) {
+    QF.x = x;
+    QF.z = z;
+    return this.shove(QF, y);
+  },
+  // is there room to walk away from here, in at least three directions out of eight?
+  roomy(p) {
+    let n = 0;
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4,
+        q = { x: p.x, z: p.z };
+      for (let i = 0; i < 8; i++) {
+        const x = q.x,
+          z = q.z;
+        q.x += Math.sin(a) * 0.2;
+        q.z += Math.cos(a) * 0.2;
+        if (this.shove(q, p.y + 0.05)) {
+          q.x = x;
+          q.z = z;
+          break;
+        }
+      }
+      if (Math.hypot(q.x - p.x, q.z - p.z) > 1.1) n++;
+    }
+    return n > 2;
+  },
+  /* ---- the anti-stick hook. It watches for pushing or jumping that gets nowhere, then lifts him to the last place he had room ---- */
+  watch(dt, q) {
+    const p = this.p,
+      A = this.stuck;
+    if (!A || (!this.air && Math.abs(p.y - A.y) > 1.2) || Math.hypot(p.x - A.x, p.z - A.z) > (A.jumps > 3 ? 2.6 : 1.5)) {
+      this.stuck = { x: p.x, y: p.y, z: p.z, push: 0, jumps: 0, dirs: 0, room: null };
+    }
+    const S = this.stuck,
+      T = this.trail,
+      t = T[T.length - 1];
+    if (q) {
+      S.push += dt;
+      S.dirs |= 1 << (Math.round(this.h / (Math.PI / 4)) & 7);
+    }
+    if (
+      !this.air &&
+      !this.onBeast &&
+      !(this.w.top.g && this.swung) &&
+      !this.onHot &&
+      p.y > -0.3 &&
+      (!t || Math.hypot(p.x - t[0], p.y - t[1], p.z - t[2]) > 2.5) &&
+      this.roomy(p)
+    ) {
+      T.push(p.toArray());
+      if (T.length > 16) T.shift();
+    }
+    if (S.push < 0.8 && S.jumps < 4) return;
+    if (S.room == null || NOW - S.at > 1) {
+      S.at = NOW;
+      S.room = this.roomy(p);
+    }
+    let ways = 0;
+    for (let i = 0; i < 8; i++) ways += (S.dirs >> i) & 1;
+    if (S.room ? (S.jumps >= 10 && S.push > 1) || (S.push > 6 && ways > 2) : S.push > 1.2 || S.jumps > 4) this.unstick();
+  },
+  unstick() {
+    const p = this.p,
+      T = this.trail,
+      H = this.hook,
+      far = c => Math.hypot(c[0] - p.x, c[1] - p.y, c[2] - p.z);
+    if (H && NOW - H.t < 14 && Math.hypot(H.at[0] - p.x, H.at[2] - p.z) < 6) {
+      const i = T.findIndex(c => c[0] === H.to[0] && c[2] === H.to[2]);
+      if (i >= 0) T.length = i;
+    } // that spot was no good: go further back
+    let to = null;
+    for (let i = T.length - 1; i >= 0 && !to; i--) if (far(T[i]) > 2 && this.roomy(V3(...T[i]))) to = T[i];
+    for (const c of [
+      [0, 34],
+      [18, 34],
+      [-18, 34],
+      [34, 6],
+      [0, -34]
+    ])
+      if (!to && far([c[0], -0.1, c[1]]) > 2 && this.roomy(V3(c[0], -0.1, c[1]))) to = [c[0], -0.1, c[1]];
+    this.stuck = null;
+    if (!to) return;
+    this.hook = { t: NOW, to, at: p.toArray() };
+    this.lift = { to, from: p.toArray(), t: 0, d: 0.55 + Math.min(1, far(to) / 40), up: 2.5 + far(to) * 0.12 };
+    this.safe.set(...to);
+    this.v.set(0, 0, 0);
+    SND.lift();
+    SND.relay(2);
+    buzz(20);
+    this.unstuck = (this.unstuck || 0) + 1;
+    this.tell(
+      [
+        'That was a tight spot. I keep a small hook for those.',
+        'Up you come. The gaps in this place were not measured for people.',
+        'Got you. Back to where there is room for your elbows.'
+      ][(this.unstuck - 1) % 3]
+    );
   },
   /* ---- hands ---- */
   raw(type, id, x, y, touch) {
@@ -548,6 +935,8 @@ Object.assign(RUN, {
     this.keys.delete(k.toLowerCase());
   },
   jump() {
+    if (this.ride) return this.hop();
+    if (this.stuck) this.stuck.jumps++;
     if (this.lift || this.jumps >= 2) return;
     this.v.y = this.jumps ? 10.5 : 11.5;
     this.jumps++;
@@ -568,6 +957,12 @@ Object.assign(RUN, {
   around() {
     const p = this.p;
     if (this.lift) return null;
+    if (this.ride) return this.beastAct();
+    {
+      const l = SET.lever;
+      if (l && Math.hypot(p.x - l.at[0], p.z - l.at[2]) < 2.6 && Math.abs(p.y - l.at[1]) < 2)
+        return { label: l.say[this.open], fn: () => this.pull() };
+    }
     {
       const F = SET.lifts || [],
         i = F.findIndex(f => Math.hypot(p.x - f[0], p.z - f[2]) < 1.5 && Math.abs(f[1] - p.y) < 1);
@@ -594,8 +989,11 @@ Object.assign(RUN, {
           near = l;
         }
       }
-    if (near) return { label: 'Talk', npc: near, fn: () => this.talk(near) };
-    if (B.beast && Math.hypot(B.beast.x - p.x, B.beast.z - p.z) < SET.beast.r + 2 && Math.abs(B.beast.y - p.y) < 6)
+    if (near && !this.onBeast) return { label: 'Talk', npc: near, fn: () => this.talk(near) };
+    if (this.legs) {
+      const a = this.beastAct();
+      if (a) return a;
+    } else if (B.beast && Math.hypot(B.beast.x - p.x, B.beast.z - p.z) < SET.beast.r + 2 && Math.abs(B.beast.y - p.y) < 6)
       return { label: SET.words.poke || 'Poke it', fn: () => this.sting() };
     return {
       label: 'Wave',
@@ -658,15 +1056,28 @@ Object.assign(RUN, {
       q = 1;
     }
     if (q < 0.12) q = mx = my = 0;
+    if (this.legs) this.roam(dt);
+    this.swing(dt);
     if (this.lift) {
       const L = this.lift;
       L.t += dt;
       const k = ease(L.t / L.d);
-      p.set(lerp(L.from[0], L.to[0], k), lerp(L.from[1], L.to[1], k), lerp(L.from[2], L.to[2], k));
+      p.set(
+        lerp(L.from[0], L.to[0], k),
+        lerp(L.from[1], L.to[1], k) + (L.up || 0) * Math.sin(Math.PI * k),
+        lerp(L.from[2], L.to[2], k)
+      );
       v.set(0, 0, 0);
       this.sp = 0;
+      if (L.seat) L.to = this.seat();
       if (L.t >= L.d) {
         this.lift = null;
+        if (L.then) {
+          L.then();
+          return;
+        }
+        this.stuck = null;
+        this.air = this.jumps = 0;
         SND.motor(0);
         SND.link();
       }
@@ -679,6 +1090,7 @@ Object.assign(RUN, {
       top = 8.4,
       pushed = this.push && NOW - this.push < 0.5,
       k = 1 - Math.exp(-dt * (this.air ? 5 : 14));
+    if (this.ride) return this.drive(dt, dx, dz, q);
     if (!pushed) {
       v.x = lerp(v.x, dx * top, k);
       v.z = lerp(v.z, dz * top, k);
@@ -694,22 +1106,37 @@ Object.assign(RUN, {
     const open = this.gate > 0.5,
       L = Math.hypot(v.x, v.z) * dt,
       n = Math.max(1, Math.ceil(L / 0.14));
+    const go1 = (x, z) => {
+        const a = p.x,
+          b = p.z;
+        p.x += x;
+        p.z += z;
+        if (!this.shove(p, p.y)) return true;
+        if (!tight) {
+          p.x = a;
+          p.z = b;
+        }
+        return false;
+      },
+      tight = !this.fits(p.x, p.y, p.z);
     for (let i = 0; i < n; i++) {
-      p.x += (v.x * dt) / n;
-      p.z += (v.z * dt) / n;
-      for (let r = 0; r < 2; r++) {
-        const a = w.push(p, p.y + 0.92, 0.42, open),
-          b = w.push(p, p.y + 1.5, 0.38, open);
-        if (!a && !b) break;
-      }
+      const x = (v.x * dt) / n,
+        z = (v.z * dt) / n;
+      go1(x, z) || tight || go1(x, 0) || go1(0, z);
       for (const l of B.loose)
         if (l.fig && l !== this.me && Math.abs(l.y - p.y) < 2) {
           const ex = p.x - l.x,
             ez = p.z - l.z,
             d = Math.hypot(ex, ez);
           if (d < 1.15 && d > 0.01) {
+            const a = p.x,
+              b = p.z;
             p.x += (ex / d) * (1.15 - d);
             p.z += (ez / d) * (1.15 - d);
+            if (!tight && !this.fits(p.x, p.y, p.z)) {
+              p.x = a;
+              p.z = b;
+            }
           }
         }
     }
@@ -717,10 +1144,10 @@ Object.assign(RUN, {
     const y1 = p.y + v.y * dt;
     if (v.y > 0) {
       const up = w.ray(QP.set(p.x, p.y + 1.2, p.z).clone(), V3(0, 1, 0), 1.6 + v.y * dt, 0, open);
-      if (up < 1.25 + v.y * dt) v.y = 0;
+      if (up < 1.25 + v.y * dt || (!tight && !this.fits(p.x, y1, p.z))) v.y = 0;
       else p.y = y1;
-      const f = w.floor(p.x, p.z, p.y + 0.5, open);
-      if (f > p.y) {
+      const f = this.ground(p.x, p.z, p.y + 0.5);
+      if (f > p.y && (tight || this.fits(p.x, f, p.z))) {
         p.y = f;
         if (w.ny < 0.9) {
           v.y = 0;
@@ -729,7 +1156,8 @@ Object.assign(RUN, {
       }
     } else {
       const reach = this.air ? 0.3 : 0.62;
-      let f = w.floor(p.x, p.z, p.y + reach, open);
+      let f = this.ground(p.x, p.z, p.y + reach);
+      if (!tight && f > p.y + 0.04 && !this.fits(p.x, f, p.z)) f = this.ground(p.x, p.z, p.y + 0.02);
       this.onHot = w.hot && f >= y1 - 0.05;
       if (f < y1 - 0.05)
         for (const [ex, ez] of [
@@ -737,8 +1165,10 @@ Object.assign(RUN, {
           [-0.32, 0],
           [0, 0.32],
           [0, -0.32]
-        ])
-          f = Math.max(f, w.floor(p.x + ex, p.z + ez, p.y + reach, open));
+        ]) {
+          const h = this.ground(p.x + ex, p.z + ez, p.y + reach);
+          if (h > f && (tight || h < p.y + 0.04 || this.fits(p.x, h, p.z))) f = h;
+        }
       if (f >= y1 || (!this.air && f > p.y - 0.5)) {
         if (this.air > 0.35) {
           SND.brick(0.5, 1.6);
@@ -750,16 +1180,20 @@ Object.assign(RUN, {
         v.y = 0;
         this.air = 0;
         this.jumps = 0;
-        if (NOW - (this.safeT || 0) > 0.7 && p.y > -0.2) {
+        if (NOW - (this.safeT || 0) > 0.7 && p.y > -0.2 && !this.onBeast && !(w.top.g && this.swung)) {
           this.safeT = NOW;
           this.safe.copy(p);
         }
-      } else {
+      } else if (!tight && this.pinch(p.x, y1, p.z)) {
+        v.y = 0;
+        this.air = this.jumps = 0;
+      } /* too narrow to fall into, so he stands on it */ else {
         p.y = y1;
         this.air += dt;
         if (this.jumps === 0 && this.air > 0.12) this.jumps = 1;
       }
     }
+    this.watch(dt, q);
     if (this.onHot && !this.air) {
       v.y = 12;
       this.jumps = 1;
@@ -801,15 +1235,22 @@ Object.assign(RUN, {
     for (let t = DT; t > 1e-5; t -= 0.02) this.step(Math.min(t, 0.02));
     const g = SET.gate;
     if (g) {
-      const near = Math.hypot(p.x - g.at[0], p.z - g.at[1]) < g.r && Math.abs(p.y - g.at[2]) < 5;
+      const near = !this.swung && Math.hypot(p.x - g.at[0], p.z - g.at[1]) < g.r && Math.abs(p.y - g.at[2]) < 5;
       const o = this.gate;
       this.gate = clamp(this.gate + (near ? DT : -DT) * 1.8);
       if (near && o === 0) SND.stone();
+      const HG = this.halves(this.swung);
       this.doors.forEach(d => {
-        d.o.position.y = d.p.y - ease(this.gate) * g.drop;
+        d.o.matrix.makeRotationY((d.p.r * Math.PI) / 2).setPosition(d.p.x, d.p.y - ease(this.gate) * g.drop, d.p.z);
+        if (d.p.g) d.o.matrix.premultiply(HG[d.p.g]);
+        d.o.matrixWorldNeedsUpdate = true;
         d.o.visible = this.gate < 0.99;
       });
     }
+    if (this.lever)
+      this.lever.u.uG.value[1].copy(
+        pivot(SET.lever.at[0], SET.lever.at[1] + 1.35, SET.lever.at[2], lerp(-0.6, 0.6, ease(this.swung)), 0, 0)
+      );
     for (const l of B.loose)
       if (l.fig && l !== this.me) {
         const d = Math.hypot(l.x - p.x, l.z - p.z),
@@ -834,11 +1275,30 @@ Object.assign(RUN, {
     if (B.beast) {
       const b = B.beast,
         d = Math.hypot(b.x - p.x, b.z - p.z);
-      if (d < SET.beast.r * 0.72 && Math.abs(b.y - p.y) < 1.6 && NOW - this.stung > 5) this.sting();
+      if (
+        (this.legs
+          ? !this.lift && this.gap(p, b.x, b.z, b.hd) < 0.95 && (p.x - b.x) * Math.sin(b.hd) + (p.z - b.z) * Math.cos(b.hd) > 7
+          : d < SET.beast.r * 0.72) &&
+        !this.onBeast &&
+        Math.abs(b.y - p.y) < 1.6 &&
+        NOW - this.stung > 5
+      )
+        this.sting();
     }
     m.wake = 1;
     m.hit = Math.max(0, m.hit - DT * 1.8);
-    moves(kit.u, { ...m, hit: m.hit > 0 ? Math.sin(m.hit * Math.PI) : 0 }, B.beast && B.beastMat(true));
+    moves(
+      kit.u,
+      {
+        ...m,
+        open: ease(this.swung),
+        calm: 0.25,
+        lean: ((this.far || 0) / 7) * 1.25,
+        hit: m.hit > 0 ? Math.sin(m.hit * Math.PI) : 0
+      },
+      B.beast && B.beastMat(true)
+    );
+    if (this.legs) this.legsDraw();
     B.freeDraw();
     // cogs
     this.cogs.begin();
@@ -863,18 +1323,22 @@ Object.assign(RUN, {
     });
     this.cogs.end();
     // the runner
-    const u = this.o.u.uG.value,
+    const ak = (this.ak = lerp(this.ak || 0, this.air > 0.08 ? 1 : 0, 1 - Math.exp(-DT * 16))),
+      u = this.o.u.uG.value,
       a = Math.sin(this.walk) * clamp(this.sp / 6),
       air = this.air > 0.08,
-      wv = this.wave && NOW - this.wave < 1.6,
+      wt = this.wave ? NOW - this.wave : 9,
+      wk = air ? 0 : ease(wt / 0.3) * ease((2.3 - wt) / 0.4),
+      wv = waving(wt).map(v => v * wk),
       bob = air
         ? 0
         : Math.abs(Math.sin(this.walk)) * 0.12 * clamp(this.sp / 6) + (this.sp < 0.5 ? Math.sin(NOW * 2.4) * 0.015 : 0);
     u[0].makeTranslation(0, 0.1 + bob, 0).multiply(M4().makeRotationX(clamp(this.sp / 8) * 0.14));
     const L = (i, ...q) => u[i].copy(u[0]).multiply(pivot(...q));
-    L(1, -0.45, 1.38, 0, air ? -2.4 : a * 1.1, 0, air ? -0.4 : 0);
-    L(2, 0.45, 1.38, 0, air ? -2.4 : -a * 1.1, 0, wv ? -2.3 + Math.sin(NOW * 12) * 0.35 : air ? 0.4 : 0);
-    L(3, -0.32, 0.75, 0, air ? 0.5 : -a * 0.95, 0, 0);
+    L(1, -0.45, 1.38, 0, lerp(a * 1.1 * (1 - wk), -2.4, ak), wv[2], lerp(wv[0], -0.4, ak));
+    L(2, 0.45, 1.38, 0, lerp(-a * 1.1, -2.4, ak), 0, 0.4 * ak);
+    u[6].copy(u[2]).multiply(pivot(...HAND, 2.1 * ak, 0, 0));
+    /* gear stays the right way up */ L(3, -0.32, 0.75, 0, air ? 0.5 : -a * 0.95, 0, 0);
     L(4, 0.32, 0.75, 0, air ? -0.35 : a * 0.95, 0, 0);
     L(5, 0, 1.6, 0, 0, this.idle > 4 ? Math.sin(NOW * 0.8) * 0.6 : 0, 0);
     this.o.matrix.makeRotationY(this.h).setPosition(p.x, p.y, p.z);
@@ -885,8 +1349,17 @@ Object.assign(RUN, {
     at.y = this.cy;
     const ce = Math.cos(this.pit),
       dir = V3(Math.sin(this.yaw) * ce, Math.sin(this.pit), Math.cos(this.yaw) * ce),
-      far = this.dist * (wide ? 1 : 1.12);
+      far = (this.dist + (this.far = lerp(this.far || 0, this.ride ? 7 : 0, 1 - Math.exp(-DT * 3)))) * (wide ? 1 : 1.12);
     let d = this.w.ray(at, dir, far + 0.4, 1, false) - 0.4;
+    if (this.legs && !this.ride && !this.lift)
+      for (let t = 1; t < d; t += 0.5) {
+        const b = B.beast,
+          y = at.y + dir.y * t;
+        if (y < b.yv + 4.4 && y > b.yv - 1 && this.gap({ x: at.x + dir.x * t, z: at.z + dir.z * t }, b.x, b.z, b.hd) < 0.7) {
+          d = t - 0.4;
+          break;
+        }
+      }
     d = Math.max(0.9, Math.min(far, d));
     this.cd = d < this.cd ? lerp(this.cd, d, 1 - Math.exp(-DT * 25)) : lerp(this.cd, d, 1 - Math.exp(-DT * 4));
     this.cd = Math.min(this.cd, d + 0.3);
@@ -988,7 +1461,11 @@ Object.assign(RUN, {
               : 'W A S D or the arrow keys to run, Space to jump, E to talk. Drag to look around.'
             : t < 15
               ? `${this.spots.length} gold cogs are loose somewhere around here. I would like them back.`
-              : '';
+              : t < 21 && this.lever
+                ? 'The lever with the red knob opens the whole front. I am very proud of the lever.'
+                : t < 27 && this.legs
+                  ? 'The scorpion is tame. Climb on from the side and you can drive it. The front end stings.'
+                  : '';
     if (tip) {
       const w = Math.min(440, W - 28),
         L = wrap(tip, w - 28, 18),
@@ -1023,3 +1500,5 @@ Object.assign(RUN, {
     }
   }
 });
+
+beforeSet.push(() => RUN.strip());
