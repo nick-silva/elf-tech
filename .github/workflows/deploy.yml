@@ -1,0 +1,31 @@
+name: Put Elf Tech online
+
+# Runs only when someone presses "Run workflow" on the Actions tab. Pushing code never puts anything online.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the upload tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp php-cli php-mbstring
+      - name: Build, check and upload
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_USERNAME: ${{ secrets.SFTP_USERNAME }}
+          SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+          INVITE_CODE: ${{ secrets.INVITE_CODE }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: tools/deploy.sh
