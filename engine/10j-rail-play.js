@@ -233,6 +233,7 @@ Object.assign(RUN, {
       g.at();
       g.grp = 0;
       const o = thing(g, { uLA: 0.6 });
+      o.u.uCutK = CUT.own;
       o.matrixAutoUpdate = false;
       main3.add(o);
       zs.forEach(x => W.push(x - def.at[0]));

@@ -215,13 +215,14 @@ SETS.carnival = {
     [14, 6.6, -13.4],
     [-6, 1.8, -18.4],
     [0, 2, -16.6],
-    [0, 17.6, -9],
+    [0, 20.5, -12],
     [-9.6, 2.6, 0.5],
     [-6.9, 1.8, 17.9],
     [13, 1.8, 18.9],
     [-14.4, 1.8, 10.4],
     [7, 1.8, -13.6]
   ],
+  clues: { 7: 'The cog at the top of the big wheel: take a ride. It is on the way.' },
   chat: {
     fairtilly: [
       'One ticket. That will be nothing, please. Exact change only.',

@@ -117,6 +117,12 @@ const BENCHCOGS = [
   [-55, 1.2, 30],
   [52, 1.2, -46]
 ];
+// how to get at the hard ones. Juniper tells it to somebody who has been hopping about below one, or who has found nothing new for a while. A set can have its own: clues, by cog number
+const BENCHCLUES = {
+  0: 'The cog in the cocoa mug: climb the row of blocks beside it, smallest first. The tall ones take a double jump.',
+  2: 'The cog on my pile of manuals: double jump onto the low end of the ruler, then walk up it. Finally, a use for a ruler.',
+  4: 'The cog on the big spool: get up on the loose bricks next to it, then double jump across.'
+};
 
 // everything solid as triangles, sorted into 2 by 2 stud squares so only the nearby ones get looked at
 const DECOR = new Set([
@@ -465,6 +471,7 @@ Object.assign(RUN, {
     this.spots = [...SET.cogs, ...BENCHCOGS];
     SAVE.cogs = (Array.isArray(SAVE.cogs) ? SAVE.cogs : []).filter(i => i < this.spots.length);
     this.cogs = new Batch({ key: 'cog', t: 'cog', a: [], c: 'gold' }, this.spots.length, { uLA: 0.7 });
+    this.cogs.o.u.uCutK = NOCUT;
     main3.add(this.cogs.o);
     this.solid();
     this.be(FIGS[a.fig] ? a.fig : FIGS[SAVE.hero] ? SAVE.hero : Object.keys(FIGS)[0]);
@@ -473,6 +480,8 @@ Object.assign(RUN, {
     say(`You are ${FIGS[this.who]}. Run, jump, look around.`);
   },
   leave() {
+    CUT.k.value.x = CUT.own.value.x = 0;
+    CUT.w.value = 0;
     this.settle();
     SND.music(false);
     if (this.o) {
@@ -568,6 +577,7 @@ Object.assign(RUN, {
     g.grp = 6;
     if (gear) drawPiece(g, gear.pieces[0]);
     this.o = thing(g, { uLA: 0.6 });
+    this.o.u.uCutK = NOCUT;
     this.o.matrixAutoUpdate = false;
     main3.add(this.o);
     l.o.visible = false;
@@ -590,7 +600,7 @@ Object.assign(RUN, {
     if (Math.hypot(l.x, l.z - (SET.view.heart || 0)) < 9) this.h = 0;
     this.yaw = this.h + Math.PI + (SET.view.turn || 0);
     this.pit = 0.34;
-    this.cd = 3;
+    this.camS = null;
     this.dist = 9.5;
     this.air = 0;
     this.jumps = 0;
@@ -825,11 +835,6 @@ Object.assign(RUN, {
     QF.x = x;
     QF.z = z;
     return !this.shove(QF, y) && Math.hypot(QF.x - x, QF.z - z) < 0.3;
-  },
-  pinch(x, y, z) {
-    QF.x = x;
-    QF.z = z;
-    return this.shove(QF, y);
   },
   unwall(p) {
     const ok = (x, y, z) => this.room(x, y, z) && !this.hollow({ x, y, z });
@@ -1419,10 +1424,7 @@ Object.assign(RUN, {
           this.safeT = NOW;
           this.safe.copy(p);
         }
-      } else if (!tight && this.pinch(p.x, y1, p.z)) {
-        v.y = 0;
-        this.air = this.jumps = 0;
-      } /* too narrow to fall into, so he stands on it */ else {
+      } else {
         p.y = y1;
         this.air += dt;
         if (this.jumps === 0 && this.air > 0.12) this.jumps = 1;
@@ -1569,7 +1571,7 @@ Object.assign(RUN, {
     this.cogs.begin();
     this.spots.forEach((s, i) => {
       if (SAVE.cogs.includes(i)) return;
-      if (Math.hypot(s[0] - p.x, s[1] - 0.9 - p.y, s[2] - p.z) < 1.5) {
+      if (this.touches(s)) {
         SAVE.cogs.push(i);
         store();
         const q = project(...s);
@@ -1587,6 +1589,7 @@ Object.assign(RUN, {
       this.cogs.add(s[0], s[1] + Math.sin(NOW * 2 + i) * 0.15, s[2], 1.15, QT.setFromEuler(EU.set(0, NOW * 2 + i, 0)), 0, 0.25);
     });
     this.cogs.end();
+    this.hint();
     // the runner
     const ak = (this.ak = lerp(this.ak || 0, this.air > 0.08 ? 1 : 0, 1 - Math.exp(-DT * 16))),
       u = this.o.u.uG.value,
@@ -1608,58 +1611,194 @@ Object.assign(RUN, {
     L(5, 0, 1.6, 0, 0, this.idle > 4 ? Math.sin(NOW * 0.8) * 0.6 : 0, 0);
     this.o.matrix.makeRotationY(this.h).setPosition(p.x, p.y, p.z);
     this.o.matrixWorldNeedsUpdate = true;
-    // the camera stays behind, and comes closer when something is in the way
-    const at = V3(p.x, p.y + 2.1, p.z);
-    this.cy = this.cy == null || Math.abs(this.cy - at.y) > 6 ? at.y : lerp(this.cy, at.y, 1 - Math.exp(-DT * 9));
-    const roof = p.y + 1.2 + this.w.ray(PO2.set(p.x, p.y + 1.2, p.z).clone(), V3(0, 1, 0), 2.4, 0, false);
-    at.y = Math.min(this.cy, roof - 0.25);
-    /* under a low ceiling the camera stays under it, and looks level */ this.low = lerp(
-      this.low || 0,
-      1 - clamp((roof - at.y - 0.25) * 2),
-      1 - Math.exp(-DT * 6)
-    );
-    const pit = lerp(this.pit, Math.min(this.pit, 0.06), this.low),
-      ce = Math.cos(pit),
-      dir = V3(Math.sin(this.yaw) * ce, Math.sin(pit), Math.cos(this.yaw) * ce),
-      far = (this.dist + (this.far = lerp(this.far || 0, this.ride ? 7 : 0, 1 - Math.exp(-DT * 3)))) * (wide ? 1 : 1.12);
-    let d = this.w.ray(at, dir, far + 0.4, 1, false) - 0.4;
-    if (this.legs && !this.ride && !this.lift)
-      for (let t = 1; t < d; t += 0.5) {
-        const b = B.beast,
-          y = at.y + dir.y * t;
-        if (y < b.yv + 4.4 && y > b.yv - 1 && this.gap({ x: at.x + dir.x * t, z: at.z + dir.z * t }, b.x, b.z, b.hd) < 0.7) {
-          d = t - 0.4;
-          break;
+    this.lens();
+    const [c1, c2, au] = SET.sky || ['#0a2a70', '#1450b8', 0.7];
+    sky(c1, c2, au, 0.12);
+    R3.render(main3, cam);
+  },
+  /* ---- the camera. It stays behind him and eases, never jumps. What stands between the two of them turns see-through (cut() in the engine), so it hardly has to come closer, and he never disappears ---- */
+  lens() {
+    const p = this.p,
+      on = this.ride || this.fairRide || this.seaIn,
+      C =
+        this.camS && Math.hypot(p.x - this.camS.x, p.y - this.camS.y, p.z - this.camS.z) < 5 && NOW - this.camS.t < 0.5
+          ? this.camS
+          : null,
+      S = (this.camS = C || { up: 0, w: 0, vd: 0, vu: 0, vw: 0, vr: 0, probe: 0, D: 9, U: 0, WT: 0, roof: 99 }),
+      k = r => 1 - Math.exp(-DT * r);
+    S.x = p.x;
+    S.y = p.y;
+    S.z = p.z;
+    S.t = NOW;
+    // a spring without the bounce: [value, speed] towards a goal in about T seconds
+    const ease2 = (v, s, to, T) => {
+      const o = 2 / T,
+        x = o * DT,
+        e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x),
+        c = v - to,
+        q = (s + o * c) * DT;
+      return [to + (c + q) * e, (s - o * q) * e];
+    };
+    this.cy = C && Math.abs(this.cy - p.y - 2.1) < 6 ? lerp(this.cy, p.y + 2.1, k(9)) : p.y + 2.1;
+    this.far = lerp(this.far || 0, this.ride ? 7 : 0, k(3));
+    const far = (this.dist + this.far) * (wide ? 1 : 1.12),
+      least = Math.min(far, on ? 7 : 5.4),
+      at = V3(p.x, this.cy, p.z),
+      dir = (yaw, pit) => V3(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)),
+      ray = (o, d, m) => this.w.ray(o, d, m, 1, false);
+    // looks around fifteen times a second. The easing hides that, and a slow machine is glad of it
+    if (!C || (S.probe -= DT) <= 0) {
+      S.probe = 0.066;
+      const o = V3(p.x, p.y + 1.2, p.z),
+        top = V3(0, 1, 0);
+      let roof = ray(o, top, 12);
+      if (roof < 12) {
+        const b = dir(this.yaw, 0),
+          f = Math.min(1.8, ray(o, b, 2.4) - 0.6);
+        if (f > 0.3) roof = Math.max(roof, ray(o.addScaledVector(b, f), top, 12));
+      }
+      S.R = roof < 12 ? p.y + 1.2 + roof : 0; // under one beam is not under a roof
+      const eye = V3(p.x, S.R ? Math.min(at.y, S.R - 0.3) : at.y, p.z),
+        tilt = S.R ? Math.min(this.pit, Math.asin(clamp((S.R - 0.6 - eye.y) / Math.max(4, this.cd || 9), -0.2, 1))) : this.pit,
+        free = u => ray(eye, dir(this.yaw, tilt + u), far + 0.4);
+      let U = 0,
+        d = free(0);
+      if (!on && !S.R && d < far) {
+        let best = d + (S.U ? 0 : 0.8);
+        for (const u of [0.25, 0.5, 0.75]) {
+          if (tilt + u > 1.25) break;
+          const q = free(u),
+            s = q - u * 4.5 + (S.U === u ? 0.8 : 0);
+          if (s > best) {
+            best = s;
+            U = u;
+            d = q;
+          }
         }
       }
-    {
-      const s = Math.max(0, d - 2.2),
-        leaf = this.w.ray(PO2.copy(at).addScaledVector(dir, s), dir, d - s + 0.9, 8, false);
-      if (leaf < d - s + 0.85) d = s + leaf - 0.5;
+      S.U = U; // look over it from higher up, if that helps
+      const T = tilt + S.up,
+        L = [
+          ray(eye, dir(this.yaw, T), far + 0.4),
+          ray(eye, dir(this.yaw + 0.24, T), far + 0.4),
+          ray(eye, dir(this.yaw - 0.24, T), far + 0.4),
+          ray(eye, dir(this.yaw, T + 0.16), far + 0.4)
+        ],
+        thin = L[1] >= far && L[2] >= far;
+      S.D = thin && d < far ? far : Math.max(least, Math.min(far, d - 0.4));
+      /* a post or a pillar is no reason to come closer */ const near = (C ? this.cd : S.D) + 0.15;
+      S.WT = L.filter(l => l < near).length / 4;
     }
-    /* no palm leaf across the lens */ d = Math.max(0.15, Math.min(far, d));
-    this.cd = d < this.cd ? lerp(this.cd, d, 1 - Math.exp(-DT * 25)) : lerp(this.cd, d, 1 - Math.exp(-DT * 4));
-    this.cd = Math.min(this.cd, d + 0.3);
-    this.o.visible = this.cd > 2.3;
+    if (!C) {
+      this.cd = S.D;
+      S.up = S.U;
+      S.w = S.WT;
+      this.low = null;
+    }
+    if (this.cd == null) this.cd = S.D;
+    [this.cd, S.vd] = ease2(this.cd, S.vd, Math.min(S.D, far), S.D < this.cd ? 0.3 : 0.7);
+    [S.up, S.vu] = ease2(S.up, S.vu, S.U, 0.55);
+    [S.w, S.vw] = ease2(S.w, S.vw, S.WT, S.WT > S.w ? 0.16 : 0.4);
+    // under a ceiling it stays under the ceiling
+    const high = S.R ? S.R : p.y + 16;
+    if (!C) S.roof = high;
+    [S.roof, S.vr] = ease2(Math.min(S.roof, p.y + 16), S.vr, high, high < S.roof ? 0.45 : 0.8);
+    at.y = Math.min(at.y, S.roof - 0.3);
+    const pit = Math.min(this.pit + S.up, Math.asin(clamp((S.roof - 0.6 - at.y) / this.cd, -0.2, 1)));
     cam.clearViewOffset();
     cam.fov = wide ? 54 : 68;
     cam.aspect = W / H;
     cam.near = 0.12;
     cam.far = 420;
-    cam.position.copy(at).addScaledVector(dir, this.cd);
+    cam.position.copy(at).addScaledVector(dir(this.yaw, pit), this.cd);
     if (cam.position.y < 0.15 && Math.abs(cam.position.x) < bench.R && Math.abs(cam.position.z) < bench.R) cam.position.y = 0.15;
     cam.up.set(0, 1, 0);
     cam.lookAt(at);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    CUT.at.value.set(p.x, p.y + 1.6, p.z);
+    CUT.k.value.set(1, lerp(2.3, 16, S.w * S.w), p.y + 0.35, on ? 4.6 : 0.3);
+    CUT.own.value.copy(CUT.k.value);
+    if (this.railOnBoard) CUT.k.value.w = 1.3;
+    /* the tunnel is close, the train he sits in stays whole, and so does everybody on it */ if (this.rail)
+      for (const l of B.loose)
+        if (l.fig && l !== this.me) {
+          const c = this.rail.crew.some(q => q.l === l) ? CUT.own : CUT.k;
+          for (const o of [l, B.worn(l.fig, 'hat'), B.worn(l.fig, 'gear')]) if (o) o.o.u.uCutK = c;
+        }
+    CUT.w.value = S.w;
+    this.o.visible = true;
     for (const l of B.loose)
       if (l.fig && l !== this.me) {
-        const s = Math.hypot(l.x - cam.position.x, l.y + 1.6 - cam.position.y, l.z - cam.position.z) > 3.4;
+        const s = Math.hypot(l.x - cam.position.x, l.y + 1.6 - cam.position.y, l.z - cam.position.z) > 1.3;
         for (const o of [l, B.worn(l.fig, 'hat'), B.worn(l.fig, 'gear')]) if (o) o.o.visible = s;
-      } // nobody stands in front of the lens
-    const [c1, c2, au] = SET.sky || ['#0a2a70', '#1450b8', 0.7];
-    sky(c1, c2, au, 0.12);
-    R3.render(main3, cam);
+      }
+  }, // nobody stands in front of the lens
+  hint() {
+    const p = this.p,
+      H = (this.clue =
+        this.clue && this.clue.set === SET.id && this.clue.t0 === this.t0
+          ? this.clue
+          : { set: SET.id, t0: this.t0, n: -1, at: NOW + 45, below: 0, told: {} }),
+      n = SAVE.cogs.length;
+    if (n !== H.n) {
+      H.n = n;
+      H.at = Math.max(H.at, NOW + 60);
+    }
+    if (
+      this.ride ||
+      this.fairRide ||
+      this.seaIn ||
+      this.lift ||
+      this.bub ||
+      this.pickWho ||
+      (this.msg && NOW - this.msgT < 6) ||
+      NOW - this.tip < 27
+    )
+      return;
+    const m = SET.cogs.length;
+    let best = null,
+      d = 1e9,
+      under = false;
+    this.spots.forEach((s, i) => {
+      const say = i < m ? (SET.clues || {})[i] : BENCHCLUES[i - m];
+      if (!say || SAVE.cogs.includes(i)) return;
+      const h = Math.hypot(s[0] - p.x, s[2] - p.z),
+        u = h < 9 && s[1] > p.y + 2 && !(this.camS && this.camS.R),
+        q = h + (H.told[i] || 0) * 60 - (u ? 30 : 0);
+      if (q < d) {
+        d = q;
+        best = i;
+        under = u;
+      }
+    });
+    H.below = under && !H.told[best] ? H.below + DT : 0;
+    if (best == null || !(H.below > 7 || NOW > H.at)) return;
+    H.told[best] = (H.told[best] || 0) + 1;
+    H.at = NOW + 75;
+    H.below = 0;
+    this.tell(best < m ? SET.clues[best] : BENCHCLUES[best - m]);
+    this.msgT = NOW + 5;
+  },
+  // does he touch it? From his shoes to the top of his hat, and not through a wall or a floor
+  touches(s) {
+    const p = this.p,
+      dx = s[0] - p.x,
+      dz = s[2] - p.z,
+      h = Math.hypot(dx, dz);
+    if (h > 1.5) return false;
+    const y = clamp(s[1], p.y + 0.5, p.y + 2.6),
+      d = Math.hypot(h, s[1] - y);
+    if (d > 1.5) return false;
+    const o = V3(),
+      q = V3();
+    for (const a of [y, p.y + 1.6, p.y + 2.5, p.y + 0.6]) {
+      o.set(p.x, a, p.z);
+      q.set(dx, s[1] - a, dz);
+      const l = q.length();
+      if (l < 0.5 || this.w.ray(o, q.multiplyScalar(1 / l), l, 0, this.gate > 0.5) > l - 0.45) return true;
+    }
+    return false;
   },
   /* ---- words and buttons ---- */
   hud() {

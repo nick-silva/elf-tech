@@ -185,10 +185,13 @@ SETS.scorpion = {
     [0, 21.6, -6],
     [14.2, 3.2, 23],
     [-15.5, 4.4, 17],
-    [-13.6, 7.6, -13],
+    [-15.6, 5.7, -14.9],
     [0, 5.6, 8.6],
     [-14.4, 1.8, -20.5]
   ],
+  clues: {
+    6: 'The cog on the very top: double jump onto the ledge over the door. From there you can walk straight up the slope. Really.'
+  },
   chat: {
     pip: [
       'Did you read the sign? I did not read the sign. There was a sign.',

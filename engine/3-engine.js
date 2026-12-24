@@ -274,6 +274,20 @@ void main(){ vC=aC; vX=aX; vec3 p=place(anim(position)); mat4 g=uG[int(aX.x+.5)]
 #endif
   vP=w.xyz; vN=normalize(mat3(modelMatrix)*n0);
   gl_Position=projectionMatrix*viewMatrix*w; }`;
+// what stands between the camera and whoever is running around: a round window through it, or, with a wall in his back, everything on this side of him. Nothing at or under his feet, apart from the insides of what was cut there. k: on, how wide, his feet, how far in front of him it stops
+const CUTS = `
+uniform vec3 uCutP; uniform vec4 uCutK; uniform float uCutW;
+void cut(vec3 P,bool in_){ if(uCutK.x<.5||(P.y<uCutK.z&&!in_)) return; vec3 e=P-cameraPosition, a=uCutP-cameraPosition; float D=length(a), l=length(e); a/=D; float t=dot(e,a), k=1.-smoothstep(.5,1.1,l);
+  if(t>0.&&(dot(P.xz-uCutP.xz,normalize(a.xz+vec2(1e-5)))<-uCutK.w||t<D-uCutK.w-1.2)) { vec2 h=normalize(a.xz+vec2(1e-5)); float y=cameraPosition.y+e.y*dot(uCutP.xz-cameraPosition.xz,h)/max(dot(e.xz,h),.01)-uCutK.z; /* only what would hide him: a slope that ends below his feet stays whole */ k=max(k,(1.-smoothstep(uCutK.y*.8,uCutK.y*1.08,length(e-a*t)*D/max(t,.01)))*mix(smoothstep(-.5,.1,y),1.,uCutW)); }
+  if(k>.98||k>.02&&k>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard; }
+`;
+const CUT = {
+    own: { value: new THREE.Vector4(0, 2, 0, 0) },
+    /* for the train he sits in */ at: { value: V3() },
+    k: { value: new THREE.Vector4(0, 2, 0, 0) },
+    w: { value: 0 }
+  },
+  NOCUT = { value: new THREE.Vector4(0, 2, 0, 0) };
 const FRAG = `
 precision highp float;
 varying vec3 vC,vP,vN; varying vec2 vX; varying float vCl,vIn;
@@ -281,7 +295,8 @@ uniform float uT,uMode,uAlpha,uClip,uFogN,uFogF,uGlow; uniform vec3 uFog,uTint,u
 #ifdef INST
 varying vec2 vS;
 #endif
-void main(){ float al=abs(uAlpha);
+${CUTS}
+void main(){ cut(vP,!gl_FrontFacing); float al=abs(uAlpha);
   if(vIn<.02) discard; if(vC.b>1.2){ vec2 q=mod(floor(gl_FragCoord.xy),2.); if(q.x+q.y>.5) discard; } // glass: one dot in four
   float lim=uClip; if(vCl>0.) lim=vCl;
   if(vP.y>lim) discard;
@@ -303,6 +318,7 @@ void main(){ float al=abs(uAlpha);
     c=mix(c,vec3(1.,.93,.80),smoothstep(lim-.22,lim,vP.y)*.85);
   }
   if(uMode>2.5&&uMode<3.5) c=(vX.y>=uHi.x&&vX.y<uHi.y)?vC*(.62+.2*h+.35*d):mix(vC*(.62+.2*h+.35*d),vec3(1.),.62);
+  if(bk&&uCutK.x>.5) c=mix(c,vC*.6,uCutW); // a brick cut open is one plain color, not a hollow box
   float f=smoothstep(uFogN,uFogF,distance(cameraPosition,vP)); c=mix(c,uFog,f);
 #ifdef INST
   c=mix(c+vC*vS.y,uFog,vS.x);
@@ -324,7 +340,8 @@ uniform float uClip,uLA,uFogN,uFogF,uLMix,uMode; uniform vec3 uLine,uFog,uGA;
 #ifdef INST
 varying vec2 vS;
 #endif
-void main(){ float la=uLA;
+${CUTS}
+void main(){ cut(vP,false); float la=uLA;
 #ifdef INST
   la*=1.-vS.x;
 #endif
@@ -357,6 +374,9 @@ function uniforms(o = {}) {
   };
   const r = {};
   for (const k in u) r[k] = { value: u[k] };
+  r.uCutP = CUT.at;
+  r.uCutK = CUT.k;
+  r.uCutW = CUT.w;
   return r;
 }
 // a solid and its drawn edges, sharing one set of uniforms
