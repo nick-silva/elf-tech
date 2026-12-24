@@ -280,6 +280,13 @@ const SLEIGH = {
       S.vy = Math.max(S.vy, -2);
       S.ground = NOW;
     }
+    // held up from the sides, between a tree and a wall: that is a landing too, or nobody could hop off
+    S.hang = S.air && lift < 0 && S.vy < -3 && Math.abs(vy) < 0.3 ? (S.hang || 0) + dt : 0;
+    if (S.hang > 0.4) {
+      S.air = S.auto = false;
+      S.rest = true;
+      S.vy = S.v = S.w = S.hang = 0;
+    }
     // not flying and nothing underneath: it settles by itself. Standing still on something: it rests
     if (!S.air && !go && !turn && Math.abs(S.v) < 0.35 && NOW - (S.ground || -9) < 0.1) S.rest = true;
     let p0 = 0,
@@ -844,8 +851,13 @@ beforeSet.push(() => {
             B.loose.some(l => l.fig && l !== this.me && Math.hypot(l.x - wx, l.z - wz) < 1.3 && Math.abs(l.y - f) < 3)
           )
             continue;
-          if (!this.roomy(V3(wx, f + 0.02, wz))) continue;
-          to = [wx, f + 0.02, wz];
+          if (
+            this.w.floor(wx, wz, f + 2.6, this.gate > 0.5) > f + 0.1 ||
+            !this.roomy(V3(wx, f + 0.02, wz)) ||
+            (this.shut && this.shut(V3(wx, f + 0.02, wz)))
+          )
+            continue;
+          /* not inside a tree or a wall */ to = [wx, f + 0.02, wz];
           break;
         }
         if (to) break;

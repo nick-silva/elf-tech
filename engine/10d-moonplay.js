@@ -44,18 +44,18 @@
     on.call(this);
     if (!this.legs || !SET.beast.wheels) return;
     const R = bench.R,
-      N = R * 2,
+      N = R * 4,
       H = new Float32Array(N * N).fill(-1);
     for (const h of this.w.parts) {
       const T = h.w.tri;
       for (let i = 0; i < T.length; i += 9) {
         const y = Math.max(T[i + 1], T[i + 4], T[i + 7]);
         if (y < 1.35) continue;
-        const x0 = Math.max(0, Math.floor(Math.min(T[i], T[i + 3], T[i + 6]) + R)),
-          x1 = Math.min(N - 1, Math.floor(Math.max(T[i], T[i + 3], T[i + 6]) + R)),
-          z0 = Math.max(0, Math.floor(Math.min(T[i + 2], T[i + 5], T[i + 8]) + R)),
-          z1 = Math.min(N - 1, Math.floor(Math.max(T[i + 2], T[i + 5], T[i + 8]) + R));
-        for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) H[z * N + x] = y;
+        const x0 = Math.max(0, Math.floor((Math.min(T[i], T[i + 3], T[i + 6]) + R) * 2)),
+          x1 = Math.min(N - 1, Math.floor((Math.max(T[i], T[i + 3], T[i + 6]) + R) * 2)),
+          z0 = Math.max(0, Math.floor((Math.min(T[i + 2], T[i + 5], T[i + 8]) + R) * 2)),
+          z1 = Math.min(N - 1, Math.floor((Math.max(T[i + 2], T[i + 5], T[i + 8]) + R) * 2));
+        for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) H[z * N + x] = Math.max(H[z * N + x], y);
       }
     }
     this.maps = { all: this.high, shut: H };
@@ -81,6 +81,8 @@
     return add.call(this, p, m, p.moonclear ? flag & ~1 : flag);
   };
 }
+FILL.moonbell = [[0, -0.8, 0, 2.5, 2.4, 2.5]]; // solid under the rocket: nobody walks up the engine into the hollow hull
+DECOR.add('moonplot').add('mooncrop').add('moonglow'); // leaves and stems give way. Solid, they penned him in on the edge of the planter, against the glass
 SND.moonhorn = () => {
   SND.reed([67, 67, 71], 0.15, 0.13);
 };
@@ -89,3 +91,26 @@ SND.moonair = () => {
   SND.thud();
   SND.relay(3);
 };
+// corners too narrow for a person: solid for whoever runs around, never drawn, filled and not hollow, and only while the parts round them stand where they belong. SET.plugs: [x, y, z, w, h, d, the parts]
+{
+  const solid = RUN.solid,
+    seal = World.prototype.seal;
+  let todo = null;
+  RUN.solid = function () {
+    const L = B.loose.filter(l => !l.fig && !l.item).flatMap(l => l.pieces.map(p => p.t));
+    todo = (SET.plugs || []).filter(q => !L.some(t => q[6].includes(t)));
+    return solid.call(this);
+  };
+  World.prototype.seal = function () {
+    const q = todo;
+    todo = null;
+    if (q)
+      for (const [x, y, z, w, h, d] of q) {
+        const g = new Geo();
+        g.at();
+        for (let k = 0; Math.min(w, d) - k > 0.05; k += 0.6) g.box(x, y, z, w - k, h, d - k);
+        this.add(g.p, M4(), 0);
+      }
+    return seal.call(this);
+  };
+}

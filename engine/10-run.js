@@ -43,6 +43,8 @@ const bench = (() => {
     ['#8dbcf5', -31.4, -9, 5, 9.6],
     ['#ffffff', -32.2, -14, 5, 12]
   ].forEach(([c, x, z, w, h]) => g.color(c).box(x, y, z, w, h, w));
+  g.color('#ffffff').box(-35.6, y, -14, 2.4, 12, 5);
+  g.color('#8dbcf5').box(-35.2, y, -9, 2.8, 9.6, 4.98);
   // a pencil, long enough to walk along
   g.at(38, y + 1.5, 4, 0, Math.PI / 2);
   g.color(GOLD).cyl(0, -24, 0, 1.6, 1.6, 40, 6);
@@ -259,6 +261,7 @@ class World {
     r.origin.copy(o);
     r.direction.copy(d);
     let best = max;
+    this.back = false;
     const s = ++this.stamp,
       T = this.tri,
       n = Math.ceil(max / 0.9);
@@ -279,8 +282,13 @@ class World {
           this.mark[i] = s;
           if ((need && !(this.fl[i] & need)) || (open && this.fl[i] & 2)) continue;
           const k = i * 9;
-          if (r.intersectTriangle(TRI.a.fromArray(T, k), TRI.b.fromArray(T, k + 3), TRI.c.fromArray(T, k + 6), false, QC))
-            best = Math.min(best, QC.distanceTo(o));
+          if (r.intersectTriangle(TRI.a.fromArray(T, k), TRI.b.fromArray(T, k + 3), TRI.c.fromArray(T, k + 6), false, QC)) {
+            const l = QC.distanceTo(o);
+            if (l < best) {
+              best = l;
+              this.back = !(this.fl[i] & 16) && this.nor[i * 3] * d.x + this.nor[i * 3 + 1] * d.y + this.nor[i * 3 + 2] * d.z > 0;
+            }
+          }
         }
     }
     return best;
@@ -348,10 +356,16 @@ class Place {
     return best;
   }
   ray(o, d, max, need, open) {
-    for (const h of this.parts)
-      max = h.on
-        ? Math.min(max, h.w.ray(PO.copy(o).applyMatrix4(h.I), PD.copy(d).transformDirection(h.I), max, need, open))
-        : Math.min(max, h.w.ray(o, d, max, need, open));
+    this.back = false;
+    for (const h of this.parts) {
+      const l = h.on
+        ? h.w.ray(PO.copy(o).applyMatrix4(h.I), PD.copy(d).transformDirection(h.I), max, need, open)
+        : h.w.ray(o, d, max, need, open);
+      if (l < max) {
+        max = l;
+        this.back = h.w.back;
+      }
+    }
     return max;
   }
   // every triangle's square on the ground and its height. The halves count everywhere they can swing
@@ -391,6 +405,15 @@ const TRI = new THREE.Triangle(),
   QC = V3(),
   QF = { x: 0, z: 0 },
   RAY = new THREE.Ray();
+// solid for whoever runs around, never drawn: [x, y, z, w, h, d] in the piece's own frame
+const FILL = {
+  step: a => [[0, -1.5, 0, a[0], 1.5, a[1]]],
+  arrow: [[0, 0.4, 0, 1.1, 1.6, 1.98]],
+  forge: [[0, 1.3, -0.1, 1.8, 2, 1.8]],
+  belly: [[0, -1.2, 0, 2.2, 3, 2.8]]
+};
+// one thin shell with a room inside: seeing its back doesn't mean he is shut in
+const SHELL = new Set(['seaglass', 'raildome', 'railigloo', 'tent']);
 const bare = p => {
   const L = local(p);
   if (!L.q) {
@@ -399,6 +422,8 @@ const bare = p => {
     g.noEdge = true;
     g.at();
     drawPiece(g, p);
+    g.at();
+    (typeof FILL[p.t] === 'function' ? FILL[p.t](p.a) : FILL[p.t] || []).forEach(q => g.box(...q));
     g.noEdge = true;
     L.q = g.p;
   }
@@ -518,10 +543,10 @@ Object.assign(RUN, {
   },
   be(k) {
     if (this.lift) SND.motor(0);
+    if (this.o) this.settle();
     this.ride = this.onBeast = false;
     this.lift = null;
     if (this.o) {
-      this.settle();
       main3.remove(this.o);
       this.o.free();
     }
@@ -554,11 +579,12 @@ Object.assign(RUN, {
       const w = SET.view.w / 2 + 1;
       if ((Math.abs(l.x) > w || Math.abs(l.z) > w) && this.w && this.w.floor(l.x, l.z, 60, true) > this.p.y + 1)
         this.p.set(0, -0.05, 34);
+      else if (this.w) this.unwall(this.p);
     }
     this.v.set(0, 0, 0);
     this.safe = this.p.clone();
     this.trail = [];
-    this.stuck = this.hook = null;
+    this.stuck = this.hook = this.pen = null;
     const m = SET.view.mid;
     this.h = Math.atan2(m[0] - l.x, (SET.view.heart || 0) - l.z);
     if (Math.hypot(l.x, l.z - (SET.view.heart || 0)) < 9) this.h = 0;
@@ -604,7 +630,7 @@ Object.assign(RUN, {
             .makeRotationY((p.r * Math.PI) / 2)
             .setPosition(p.x, p.y, p.z)
         ),
-        (big ? 1 : 0) | (door ? 2 : 0) | (p.t === 'lava' ? 4 : 0) | (p.t === 'leaves' ? 8 : 0)
+        (big ? 1 : 0) | (door ? 2 : 0) | (p.t === 'lava' ? 4 : 0) | (p.t === 'leaves' ? 8 : 0) | (SHELL.has(p.t) ? 16 : 0)
       );
       if (door) {
         const o = pieceThing(p, { uLA: 0.55 });
@@ -753,9 +779,18 @@ Object.assign(RUN, {
     for (let i = 0; i < 5; i++) {
       const x = p.x,
         z = p.z,
-        a = w.push(p, y + 0.92, 0.42, open),
+        a = w.push(p, y + 0.98, 0.42, open),
         b = w.push(p, y + 1.5, 0.38, open),
+        u = p.x,
+        t = p.z,
         c = this.boxPush(p, y);
+      {
+        const m = Math.hypot(p.x - u, p.z - t);
+        if (m > 0.2) {
+          p.x = u + ((p.x - u) * 0.2) / m;
+          p.z = t + ((p.z - t) * 0.2) / m;
+        }
+      }
       if ((!a && !b && !c) || Math.hypot(p.x - x, p.z - z) < 0.012) return false;
     }
     return true;
@@ -771,6 +806,21 @@ Object.assign(RUN, {
     }
     return Math.max(b, f);
   },
+  // something between his knees and his head. Slopes and undersides don't push, so without this he would walk into a treetop or an awning. The same for a low top that he couldn't stand on
+  lid(p) {
+    const o = this.gate > 0.5,
+      y = p.y,
+      f = this.w.floor(p.x, p.z, y + 1.95, o);
+    return f > y + 0.62 || (f > y + 0.04 && (this.w.floor(p.x, p.z, f + 1.95, o) > f + 0.62 || !this.fits(p.x, f, p.z)));
+  },
+  // is there a wall between these two spots? Somebody who is squeezed may wriggle, but not out through the other side
+  through(x, y, z, X, Z) {
+    const d = Math.hypot(X - x, Z - z);
+    return d > 1e-4 && this.w.ray(V3(x, y + 0.92, z), V3((X - x) / d, 0, (Z - z) / d), d, 0, this.gate > 0.5) < d - 1e-4;
+  },
+  room(x, y, z) {
+    return this.fits(x, y, z) && !this.lid({ x, y, z });
+  }, // fits, and nothing on his head either
   fits(x, y, z) {
     QF.x = x;
     QF.z = z;
@@ -780,6 +830,21 @@ Object.assign(RUN, {
     QF.x = x;
     QF.z = z;
     return this.shove(QF, y);
+  },
+  unwall(p) {
+    const ok = (x, y, z) => this.room(x, y, z) && !this.hollow({ x, y, z });
+    if (ok(p.x, p.y, p.z)) return;
+    for (let r = 0.8; r < 12; r += 0.8)
+      for (let k = 0; k < 16; k++) {
+        const x = p.x + Math.sin(k * 0.3927) * r,
+          z = p.z + Math.cos(k * 0.3927) * r,
+          f = this.w.floor(x, z, p.y + 1.5, false);
+        if (f > p.y - 2 && ok(x, f + 0.02, z) && this.roomy({ x, y: f + 0.02, z })) {
+          p.set(x, f + 0.05, z);
+          return;
+        }
+      }
+    p.set(0, -0.05, 34);
   },
   // is there room to walk away from here, in at least three directions out of eight?
   roomy(p) {
@@ -802,16 +867,110 @@ Object.assign(RUN, {
     }
     return n > 2;
   },
-  /* ---- the anti-stick hook. It watches for pushing or jumping that gets nowhere, then lifts him to the last place he had room ---- */
+  hollow(p) {
+    const o = V3(p.x, p.y + 1.2, p.z),
+      open = this.gate > 0.5;
+    if (this.w.ray(o, V3(0, 1, 0), 20, 0, open) >= 20 || !this.w.back) return false;
+    let n = 0;
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4 + 0.2;
+      if (this.w.ray(o, V3(Math.sin(a), 0, Math.cos(a)), 20, 0, open) < 20 && this.w.back) n++;
+    }
+    return n > 3;
+  },
+  // shut in: a lid above, and something in the way all round, with the doors that duck counted as open
+  shut(p) {
+    const o = V3(p.x, p.y + 1.2, p.z),
+      open = this.gate > 0.5;
+    if (this.w.ray(o, V3(0, 1, 0), 12, 0, open) >= 12) return false;
+    for (let k = 0; k < 16; k++) {
+      const a = (k * Math.PI) / 8;
+      if (this.w.ray(o, V3(Math.sin(a), 0, Math.cos(a)), 9, 0, open) >= 9) return false;
+    }
+    return true;
+  },
+  /* ---- the anti-stick hook. It is for people who are shut in, not for people who jump at a cog that hangs too high. Before it lifts anybody it looks for a way he could walk or hop out by himself ---- */
+  // looks at the squares around him with the game's own walls and floors, a few each frame, so a slow machine never waits. 2: he can walk four studs away, 1: only by hopping, 0: he is shut in
+  *wayOut(p) {
+    const folk = (x, y, z) =>
+        B.loose.some(l => l.fig && l !== this.me && Math.abs(l.y - y) < 2 && Math.hypot(l.x - x, l.z - z) < 0.95),
+      g = { x: 0, z: 0 },
+      up1 = V3(0, 1, 0),
+      o = V3(),
+      key = (x, y, z) => Math.round(x * 2) + ',' + Math.round(y / 0.6) + ',' + Math.round(z * 2);
+    for (const hops of [[0], [0, 1.1, 1.9, 3.3]]) {
+      const Q = [[p.x, p.y, p.z]],
+        seen = new Set([key(...Q[0])]);
+      if (!this.room(p.x, p.y, p.z))
+        for (const r of [0.4, 0.8])
+          for (let k = 0; k < 8; k++) {
+            const dx = Math.sin(k * 0.7854),
+              dz = Math.cos(k * 0.7854),
+              x = p.x + dx * r,
+              z = p.z + dz * r,
+              f = this.w.floor(x, z, p.y + 0.7, true);
+            /* bent over against a slope: start from where he can stand up again */ if (
+              f > p.y - 1.3 &&
+              this.room(x, f + 0.02, z) &&
+              this.w.ray(V3(p.x, p.y + 1, p.z), V3(dx, 0, dz), r, 0, false) >= r
+            ) {
+              Q.push([x, f + 0.02, z]);
+              seen.add(key(...Q[Q.length - 1]));
+            }
+          }
+      for (let i = 0; i < Q.length && i < 500; i++) {
+        if (i % 3 === 2) yield;
+        const [x, y, z] = Q[i];
+        if (Math.hypot(x - p.x, z - p.z) > 4) return hops.length > 1 ? 1 : 2;
+        for (const up of hops) {
+          if (up && (!this.fits(x, y + up, z) || this.w.ray(o.set(x, y + 1.2, z), up1, up + 1.3, 0, this.gate > 0.5) < up + 1.25))
+            break;
+          for (let k = 0; k < 8; k++) {
+            const dx = Math.sin(k * 0.7854) * 0.18,
+              dz = Math.cos(k * 0.7854) * 0.18;
+            let n = 0;
+            g.x = x;
+            g.z = z;
+            for (; n < 3; n++) {
+              const a = g.x,
+                b = g.z;
+              g.x += dx;
+              g.z += dz;
+              if (this.shove(g, y + up) || this.lid({ x: g.x, y: y + up, z: g.z }) || folk(g.x, y + up, g.z)) {
+                g.x = a;
+                g.z = b;
+                break;
+              }
+            }
+            if (!n) continue;
+            const X = g.x,
+              Z = g.z;
+            let f = this.ground(X, Z, y + up + 0.6);
+            if (f > y + up + 0.04 && !this.room(X, f, Z)) f = this.ground(X, Z, y + up + 0.02);
+            if (f < -90) continue;
+            const q = key(X, f, Z);
+            if (!seen.has(q)) {
+              seen.add(q);
+              Q.push([X, f, Z]);
+            }
+          }
+        }
+      }
+    }
+    return 0;
+  },
   watch(dt, q) {
     const p = this.p,
-      A = this.stuck;
-    if (!A || (!this.air && Math.abs(p.y - A.y) > 1.2) || Math.hypot(p.x - A.x, p.z - A.z) > (A.jumps > 3 ? 2.6 : 1.5)) {
-      this.stuck = { x: p.x, y: p.y, z: p.z, push: 0, jumps: 0, dirs: 0, room: null };
-    }
-    const S = this.stuck,
+      A = this.stuck,
       T = this.trail,
       t = T[T.length - 1];
+    if (
+      !A ||
+      (!this.air && Math.abs(p.y - A.y) > 1.2) ||
+      Math.hypot(p.x - A.x, p.z - A.z) > (A.jumps > 3 || A.free === 1 ? 2.6 : 1.5)
+    )
+      this.stuck = { x: p.x, y: p.y, z: p.z, t: NOW, push: 0, jumps: 0, dirs: 0, room: null };
+    const S = this.stuck;
     if (q) {
       S.push += dt;
       S.dirs |= 1 << (Math.round(this.h / (Math.PI / 4)) & 7);
@@ -823,19 +982,70 @@ Object.assign(RUN, {
       !this.onHot &&
       p.y > -0.3 &&
       (!t || Math.hypot(p.x - t[0], p.y - t[1], p.z - t[2]) > 2.5) &&
-      this.roomy(p)
+      this.roomy(p) &&
+      !this.hollow(p)
     ) {
       T.push(p.toArray());
       if (T.length > 16) T.shift();
     }
+    // inside something solid, however much room there is in it
+    this.sunkT = (this.sunkT || 0) + dt;
+    if (this.sunkT > 0.25) {
+      this.sunk = p.y > -1 && this.hollow(p) ? (this.sunk || 0) + this.sunkT : 0;
+      this.sunkT = 0;
+      if (this.sunk > 0.7) {
+        this.sunk = 0;
+        return this.unstick();
+      }
+    }
+    // a slot or a small pen where he can pace up and down: the clock above starts over each time, this one doesn't
+    let N = this.pen;
+    if (!N || (!this.air && Math.abs(p.y - N.y) > 1.2) || Math.hypot(p.x - N.x, p.z - N.z) > 3)
+      N = this.pen = { x: p.x, y: p.y, z: p.z, push: 0, next: 4 };
+    if (q) N.push += dt;
+    if (N.push > N.next && (N.scan || !this.air)) {
+      N.scan = N.scan || this.wayOut(p.clone());
+      const on = this.onBeast,
+        r = N.scan.next();
+      this.onBeast = on;
+      if (r.done) {
+        N.scan = null;
+        N.next = N.push + 4;
+        if (!r.value) {
+          this.pen = null;
+          return this.unstick();
+        }
+      }
+    }
     if (S.push < 0.8 && S.jumps < 4) return;
     if (S.room == null || NOW - S.at > 1) {
       S.at = NOW;
-      S.room = this.roomy(p);
+      S.room = this.roomy(p) && !(S.hol = this.hollow(p));
     }
     let ways = 0;
     for (let i = 0; i < 8; i++) ways += (S.dirs >> i) & 1;
-    if (S.room ? (S.jumps >= 10 && S.push > 1) || (S.push > 6 && ways > 2) : S.push > 1.2 || S.jumps > 4) this.unstick();
+    if (!(S.room ? S.push > 2.5 && ways > 1 : S.push > 1.2 || S.jumps > 4)) return;
+    if (S.hol) return this.unstick();
+    if (S.free == null || (S.free && NOW - S.seen > 4 && !this.air)) {
+      if (!S.scan) {
+        if (this.air) return;
+        S.scan = this.wayOut(p.clone());
+      }
+      const on = this.onBeast,
+        r = S.scan.next();
+      this.onBeast = on;
+      if (!r.done) return;
+      S.scan = null;
+      S.free = r.value;
+      S.seen = NOW;
+    }
+    if (
+      !S.free ||
+      (S.free > 1
+        ? NOW - S.t > 9 && S.push > 6 && ways > 4
+        : NOW - S.t > 5.5 && S.push + S.jumps * 0.4 > 5 && (ways > 2 || S.jumps > 6))
+    )
+      this.unstick();
   },
   unstick() {
     const p = this.p,
@@ -846,8 +1056,10 @@ Object.assign(RUN, {
       const i = T.findIndex(c => c[0] === H.to[0] && c[2] === H.to[2]);
       if (i >= 0) T.length = i;
     } // that spot was no good: go further back
+    const inn = this.shut(p);
     let to = null;
-    for (let i = T.length - 1; i >= 0 && !to; i--) if (far(T[i]) > 2 && this.roomy(V3(...T[i]))) to = T[i];
+    for (let i = T.length - 1; i >= 0 && !to; i--)
+      if (far(T[i]) > 2 && this.roomy(V3(...T[i])) && !this.hollow(V3(...T[i])) && !(inn && this.shut(V3(...T[i])))) to = T[i];
     for (const c of [
       [0, 34],
       [18, 34],
@@ -932,6 +1144,7 @@ Object.assign(RUN, {
     const l = k.toLowerCase();
     this.touch = false;
     if (l === 'e' || l === 'enter') this.act();
+    else if (l === 'q') this.goDown();
     else if (l === 'escape') this.pickWho ? (this.pickWho = false) : this.exit();
     else if (l === 'c') this.pickWho = !this.pickWho;
     else if (l === ' ') {
@@ -944,8 +1157,8 @@ Object.assign(RUN, {
   },
   jump() {
     if (this.ride) return this.hop();
-    if (this.stuck) this.stuck.jumps++;
     if (this.lift || this.jumps >= 2) return;
+    if (this.stuck) this.stuck.jumps++;
     this.v.y = this.jumps ? 10.5 : 11.5;
     this.jumps++;
     this.air = Math.max(this.air, 0.2);
@@ -960,6 +1173,14 @@ Object.assign(RUN, {
   },
   exit() {
     go('build', {});
+  },
+  // the ways out, top right: beside each other on a wide screen, one over the other on a phone, clear of the tip that comes below
+  ways() {
+    topRight();
+    const x = W - PAD() - 44 - 122,
+      h = wide ? 44 : 30;
+    button('exit', 'Free building', x, wide ? 12 : 10, 114, h, () => this.exit(), { size: 17 });
+    button('shelfgo', 'Kit shelf', wide ? x - 104 : x, wide ? 12 : 45, wide ? 96 : 114, h, () => go('shelf'), { size: 17 });
   },
   // the one button that does whatever makes sense here
   around() {
@@ -976,15 +1197,13 @@ Object.assign(RUN, {
         i = F.findIndex(f => Math.hypot(p.x - f[0], p.z - f[2]) < 1.5 && Math.abs(f[1] - p.y) < 1);
       if (i >= 0) {
         const n = (i + 1) % F.length,
-          f = F[n];
-        return {
-          label: n ? 'Lift up' : 'Lift down',
-          fn: () => {
+          to = k => () => {
+            const f = F[k];
             this.lift = { to: f, from: p.toArray(), t: 0, d: 0.6 + Math.abs(f[1] - p.y) / 14 };
             SND.motor(0.03, 240);
-            SND.relay(n);
-          }
-        };
+            SND.relay(k);
+          };
+        return { label: n ? 'Lift up' : 'Lift down', fn: to(n), down: n && i ? to(i - 1) : null };
       }
     }
     let near = null,
@@ -1014,6 +1233,10 @@ Object.assign(RUN, {
   act() {
     const a = this.around();
     a && a.fn();
+  },
+  goDown() {
+    const a = this.around();
+    a && a.down && a.down();
   },
   talk(l) {
     const L = SET.chat[l.fig],
@@ -1120,14 +1343,15 @@ Object.assign(RUN, {
           b = p.z;
         p.x += x;
         p.z += z;
-        if (!this.shove(p, p.y)) return true;
-        if (!tight) {
+        if (!this.shove(p, p.y) && (lid || !this.lid(p))) return true;
+        if (!tight || this.through(a, p.y, b, p.x, p.z)) {
           p.x = a;
           p.z = b;
         }
         return false;
       },
-      tight = !this.fits(p.x, p.y, p.z);
+      tight = !this.fits(p.x, p.y, p.z),
+      lid = this.lid(p);
     for (let i = 0; i < n; i++) {
       const x = (v.x * dt) / n,
         z = (v.z * dt) / n;
@@ -1140,8 +1364,9 @@ Object.assign(RUN, {
           if (d < 1.15 && d > 0.01) {
             const a = p.x,
               b = p.z;
-            p.x += (ex / d) * (1.15 - d);
-            p.z += (ez / d) * (1.15 - d);
+            const m = Math.min(1.15 - d, 0.14);
+            p.x += (ex / d) * m;
+            p.z += (ez / d) * m;
             if (!tight && !this.fits(p.x, p.y, p.z)) {
               p.x = a;
               p.z = b;
@@ -1155,8 +1380,8 @@ Object.assign(RUN, {
       const up = w.ray(QP.set(p.x, p.y + 1.2, p.z).clone(), V3(0, 1, 0), 1.6 + v.y * dt, 0, open);
       if (up < 1.25 + v.y * dt || (!tight && !this.fits(p.x, y1, p.z))) v.y = 0;
       else p.y = y1;
-      const f = this.ground(p.x, p.z, p.y + 0.5);
-      if (f > p.y && (tight || this.fits(p.x, f, p.z))) {
+      const f = this.ground(p.x, p.z, p.y + 0.62);
+      if (f > p.y && (tight || (lid ? this.fits(p.x, f, p.z) : this.room(p.x, f, p.z)))) {
         p.y = f;
         if (w.ny < 0.9) {
           v.y = 0;
@@ -1164,9 +1389,10 @@ Object.assign(RUN, {
         }
       }
     } else {
-      const reach = this.air ? 0.3 : 0.62;
+      const reach = 0.62;
       let f = this.ground(p.x, p.z, p.y + reach);
-      if (!tight && f > p.y + 0.04 && !this.fits(p.x, f, p.z)) f = this.ground(p.x, p.z, p.y + 0.02);
+      if (!tight && f > p.y + 0.04 && !(lid ? this.fits(p.x, f, p.z) : this.room(p.x, f, p.z)))
+        f = this.ground(p.x, p.z, p.y + 0.02);
       this.onHot = w.hot && f >= y1 - 0.05;
       if (f < y1 - 0.05)
         for (const [ex, ez] of [
@@ -1176,7 +1402,7 @@ Object.assign(RUN, {
           [0, -0.32]
         ]) {
           const h = this.ground(p.x + ex, p.z + ez, p.y + reach);
-          if (h > f && (tight || h < p.y + 0.04 || this.fits(p.x, h, p.z))) f = h;
+          if (h > f && (tight || h < p.y + 0.04 || (lid ? this.fits(p.x, h, p.z) : this.room(p.x, h, p.z)))) f = h;
         }
       if (f >= y1 || (!this.air && f > p.y - 0.5)) {
         if (this.air > 0.35) {
@@ -1231,8 +1457,14 @@ Object.assign(RUN, {
     const p = this.p,
       m = B.mv;
     const tj = tapped.has('jump'),
-      ta = tapped.has('act');
+      ta = tapped.has('act'),
+      td = tapped.has('liftdown');
     tapped.clear();
+    if (!held.liftdown) this.heldD = false;
+    if (td || (held.liftdown && !this.heldD)) {
+      this.heldD = !!held.liftdown;
+      this.goDown();
+    }
     if (this.held && !held.jump) this.held = false;
     if (tj || (held.jump && !this.held)) {
       this.held = !!held.jump;
@@ -1245,9 +1477,30 @@ Object.assign(RUN, {
       this.act();
     }
     for (let t = DT; t > 1e-5; t -= 0.02) this.step(Math.min(t, 0.02));
+    {
+      const q = SET.shut,
+        b = q && q.box;
+      if (
+        b &&
+        !this.swung &&
+        !this.lift &&
+        p.x > b[0] &&
+        p.y > b[1] &&
+        p.z > b[2] &&
+        p.x < b[3] &&
+        p.y < b[4] &&
+        p.z < b[5] &&
+        NOW - (this.shutT || -99) > 12
+      ) {
+        this.shutT = NOW;
+        this.tell(q.say);
+      }
+    }
     const g = SET.gate;
     if (g) {
-      const near = !this.swung && Math.hypot(p.x - g.at[0], p.z - g.at[1]) < g.r && Math.abs(p.y - g.at[2]) < 5;
+      const near =
+        (g.swing && this.swung > 0) ||
+        (!this.swung && Math.hypot(p.x - g.at[0], p.z - g.at[1]) < g.r && Math.abs(p.y - g.at[2]) < 5);
       const o = this.gate;
       this.gate = clamp(this.gate + (near ? DT : -DT) * 1.8);
       if (near && o === 0) SND.stone();
@@ -1358,9 +1611,16 @@ Object.assign(RUN, {
     // the camera stays behind, and comes closer when something is in the way
     const at = V3(p.x, p.y + 2.1, p.z);
     this.cy = this.cy == null || Math.abs(this.cy - at.y) > 6 ? at.y : lerp(this.cy, at.y, 1 - Math.exp(-DT * 9));
-    at.y = this.cy;
-    const ce = Math.cos(this.pit),
-      dir = V3(Math.sin(this.yaw) * ce, Math.sin(this.pit), Math.cos(this.yaw) * ce),
+    const roof = p.y + 1.2 + this.w.ray(PO2.set(p.x, p.y + 1.2, p.z).clone(), V3(0, 1, 0), 2.4, 0, false);
+    at.y = Math.min(this.cy, roof - 0.25);
+    /* under a low ceiling the camera stays under it, and looks level */ this.low = lerp(
+      this.low || 0,
+      1 - clamp((roof - at.y - 0.25) * 2),
+      1 - Math.exp(-DT * 6)
+    );
+    const pit = lerp(this.pit, Math.min(this.pit, 0.06), this.low),
+      ce = Math.cos(pit),
+      dir = V3(Math.sin(this.yaw) * ce, Math.sin(pit), Math.cos(this.yaw) * ce),
       far = (this.dist + (this.far = lerp(this.far || 0, this.ride ? 7 : 0, 1 - Math.exp(-DT * 3)))) * (wide ? 1 : 1.12);
     let d = this.w.ray(at, dir, far + 0.4, 1, false) - 0.4;
     if (this.legs && !this.ride && !this.lift)
@@ -1377,7 +1637,7 @@ Object.assign(RUN, {
         leaf = this.w.ray(PO2.copy(at).addScaledVector(dir, s), dir, d - s + 0.9, 8, false);
       if (leaf < d - s + 0.85) d = s + leaf - 0.5;
     }
-    /* no palm leaf across the lens */ d = Math.max(0.9, Math.min(far, d));
+    /* no palm leaf across the lens */ d = Math.max(0.15, Math.min(far, d));
     this.cd = d < this.cd ? lerp(this.cd, d, 1 - Math.exp(-DT * 25)) : lerp(this.cd, d, 1 - Math.exp(-DT * 4));
     this.cd = Math.min(this.cd, d + 0.3);
     this.o.visible = this.cd > 2.3;
@@ -1406,8 +1666,7 @@ Object.assign(RUN, {
     const pd = 14,
       n = SAVE.cogs.length;
     rect(pd + 40, 14, Math.min(150, W - 270), 52, NAVY, 0.6);
-    topRight();
-    button('exit', 'Free building', W - PAD() - 44 - 122, 12, 114, 44, () => this.exit(), { size: 17 });
+    this.ways();
     const bs = 56;
     button(
       'who',
@@ -1461,6 +1720,7 @@ Object.assign(RUN, {
     };
     round('jump', 'Jump', jx, jy, jb);
     if (a) round('act', a.label, jx - 4 - 76, jy + jb - 70, 74);
+    if (a && a.down) round('liftdown', 'Lift down', jx - 4 - 76, jy + jb - 70 - 82, 74);
     if ((this.touch !== false && !wide) || this.touch) {
       const s = this.stick,
         x = s ? s.x : 78,

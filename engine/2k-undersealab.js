@@ -539,12 +539,12 @@ SETS.undersealab = {
             say: 'Last row, up to the hatch.',
             parts: X.map((x, i) => ['tile', [4, 4], i % 2 ? 'seaWall' : 'seaBlue', x, 0.8, Z[2]])
           },
-          { say: 'A fish tank. Under the sea. The fish asked for it.', parts: [['seatank', [], 'seaDeep', 3.3, 1.2, -14.7]] },
+          { say: 'A fish tank. Under the sea. The fish asked for it.', parts: [['seatank', [], 'seaDeep', 0.6, 1.2, -15.9]] },
           {
             say: 'A bench with a microscope, and a desk with a sonar. One is for small things and one is for far things.',
             parts: [
-              ['seabench', [], 'white', -5.1, 1.2, -8, 1],
-              ['seasonar', [], 'seaDeep', 5.1, 1.2, -8, 3]
+              ['seabench', [], 'white', -6.2, 1.2, -5.9, 1],
+              ['seasonar', [], 'seaDeep', 5.8, 1.2, -8, 3]
             ]
           },
           {
@@ -552,7 +552,7 @@ SETS.undersealab = {
             parts: [
               ['liftpad', [], 'gold', -2.6, 1.2, -12.6],
               ['stool', [], 'red', 3.3, 1.2, -6.8],
-              ['seashelf', [], 'seaWood', -5.3, 1.2, -12.4, 1]
+              ['seashelf', [], 'seaWood', -6.5, 1.2, -14.5, 1]
             ]
           },
           { say: 'Dr. Brine, plankton. Knows eleven thousand of them by name.', parts: fig('seabrine', -1.4, -8.6, 1.2) }
@@ -582,7 +582,7 @@ SETS.undersealab = {
           },
           {
             say: 'Two air pipes up the back corners, and a rack of air bottles for guests with lungs.',
-            parts: [...both(s => ['seapipe', [], 'seaBrass', s * 6.9, F, -18.45]), ['seabottle', [], 'red', 9.1, F, -4.4]]
+            parts: [...both(s => ['seapipe', [], 'seaBrass', s * 6.9, F, -18.45]), ['seabottle', [], 'red', 8.6, F, -4.4]]
           }
         ]
       },
@@ -601,15 +601,15 @@ SETS.undersealab = {
           {
             say: 'Bunks. Lower one first, or it gets complicated.',
             parts: [
-              ['seabunk', [0], 'seaWood', 3.6, 6.4, -14.7],
-              ['seabunk', [1], 'seaWood', 3.6, 8, -14.7]
+              ['seabunk', [0], 'seaWood', 3.2, 6.4, -15.9],
+              ['seabunk', [1], 'seaWood', 3.2, 8, -15.9]
             ]
           },
           {
             say: 'A stove with soup on it, and a cocoa machine. This is the most important wall in the ocean.',
             parts: [
-              ['seastove', [], 'black', -5, 6.4, -8.8, 1],
-              ['seacocoa', [], 'red', -5, 6.4, -5.6, 1]
+              ['seastove', [], 'black', -6.2, 6.4, -7.35, 1],
+              ['seacocoa', [], 'red', -6.3, 6.4, -5.1, 1]
             ]
           },
           {
@@ -631,7 +631,7 @@ SETS.undersealab = {
             say: 'Two pot plants. They think it has been raining for years.',
             parts: [
               ['plant', [], 'green', 5.2, 6.4, -5.2],
-              ['plant', [], 'green', -0.1, 6.4, -15.3]
+              ['plant', [], 'green', -0.1, 6.4, -15.9]
             ]
           },
           { say: 'Nana Nori, cook. Her hat is also her best pot.', parts: fig('seanori', -2.4, -8.4, 6.4) }
@@ -792,7 +792,7 @@ SETS.undersealab = {
             parts: [
               ['seasledback', [], 'red', -12.2, 1.95, -11.3],
               ['seasledseat', [], 'seaWood2', -12.2, 1.95, -10.2],
-              ['barrel', [], 'seaWood', -12.2, 1.95, -7.6]
+              ['barrel', [], 'seaWood', -12.2, 2.91, -10.3]
             ]
           },
           {
@@ -811,11 +811,11 @@ SETS.undersealab = {
             parts: [
               ['seachest', [], 'seaWood', W.lidx, F, W.lidz],
               ['sealid', [], 'seaWood', W.lidx, 1.7, W.lidz],
-              ['pile', [], 'gold', -14.4, F, -15],
-              ['pile', [], 'gold', -10.2, F, -14.6]
+              ['pile', [], 'gold', -15, F, -14.6],
+              ['pile', [], 'gold', -9.3, F, -13.4]
             ]
           },
-          { say: 'Clonk, deep-sea diver. Hears everything twice.', parts: fig('seaclonk', -9.6, -10.6) }
+          { say: 'Clonk, deep-sea diver. Hears everything twice.', parts: fig('seaclonk', -11.2, -3.2) }
         ]
       },
       {

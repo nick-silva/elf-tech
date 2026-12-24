@@ -544,7 +544,20 @@ SC.shelf = {
     this.vy = 0;
   },
   tap(x, y) {
-    if (this.st) return;
+    if (this.st) {
+      const o = this.st === 2,
+        b = BTN.get(o ? 'bag1' : 'open'),
+        on = (p, h, w) => {
+          const a = project(p.x - w, p.y + h, p.z),
+            c = project(p.x + w, p.y, p.z);
+          return x > a[0] && x < c[0] && y > a[1] && y < c[1];
+        };
+      if (b && b.vis && !wipeTo && (o ? this.bags.some(q => on(q.position, 3.4, 1.4)) : on(V3(0, 0, 1.5), 6, 4))) {
+        SND.tap();
+        b.fn();
+      }
+      return;
+    }
     const h = this.at.find(q => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h);
     if (h) {
       SND.start();
@@ -856,7 +869,7 @@ SC.shelf = {
         { kind: 'red', size: 25, shine: 1 }
       );
       button('others', 'Other boxes', x, y - 62, w / 2 - 5, 52, () => this.back(), { icon: 'left', size: 20 });
-      button('see', 'Blueprint', x + w / 2 + 5, y - 62, w / 2 - 5, 52, () => go('plans', { set: id }), { size: 20 });
+      button('see', 'Blueprint', x + w / 2 + 5, y - 62, w / 2 - 5, 52, () => go('plans', { set: id, back: 1 }), { size: 20 });
     } else if (this.st === 2 && t > 1.2 + this.bags.length * 0.15)
       button('bag1', 'Start with bag 1', x, y, w, 62, () => go('build', { set: id, step: 0 }), {
         kind: 'red',
@@ -1118,8 +1131,9 @@ Object.assign(B, {
   layout() {
     if (!this.items || !this.items.length) return;
     const [, , mw, mh] = this.rects().mat,
-      asp = mw / mh,
-      G = 0.7;
+      G = 0.7,
+      L = this.items.filter(q => q.p.i >= STEPS[this.step].from),
+      top = 30;
     let best = null;
     for (let w = 5; w < 60; w += 1) {
       let x = 0,
@@ -1127,7 +1141,7 @@ Object.assign(B, {
         row = 0;
       const pos = [];
       let mx = 0;
-      for (const q of this.items) {
+      for (const q of L) {
         const D = q.d + q.h * 0.45;
         if (x > 0 && x + q.w > w) {
           x = 0;
@@ -1140,10 +1154,10 @@ Object.assign(B, {
         row = Math.max(row, D);
       }
       const hh = z + row,
-        S = Math.min(mw / (mx + 1.4), mh / ((hh + 1.4) * 0.9));
+        S = Math.min(mw / (mx + 1.4), mh / ((hh + 1.4) * 0.9), top);
       if (!best || S > best.S) best = { S, pos, w: mx, h: hh };
     }
-    this.items.forEach((q, i) => {
+    L.forEach((q, i) => {
       q.x = best.pos[i][0] - best.w / 2;
       q.z = best.pos[i][1] - best.h / 2;
     });
@@ -1715,10 +1729,10 @@ Object.assign(B, {
       m = 1e9;
     for (const q of this.items) {
       if (q.gone) continue;
-      const p = this.toMat(q.x, q.z),
+      const p = this.toMat(q.x, q.z, q.h * 0.35),
         u = this.rects().mat[2] / (this.mw * 2),
         dx = Math.max(0, Math.abs(x - p[0]) - (q.w / 2) * u),
-        dy = Math.max(0, Math.abs(y - p[1]) - (q.d / 2) * u),
+        dy = Math.max(0, Math.abs(y - p[1]) - ((q.d * 0.9 + q.h * 0.5) / 2) * u),
         d = Math.hypot(dx, dy) + Math.hypot(x - p[0], y - p[1]) * 0.05 - (q.p.step === this.step ? 5 : 0);
       if (d < m) {
         m = d;
@@ -1789,7 +1803,7 @@ Object.assign(B, {
           this.aim(h.to.p);
           this.snap();
         }
-      } else if (this.inMat(x, y)) this.drop();
+      } else if (this.inMat(x, y) && Math.hypot(x - this.gx, y - this.gy) > 45) this.drop();
       else {
         const t = this.target(h.key, h.r);
         h.to = t;
@@ -1868,7 +1882,8 @@ Object.assign(B, {
         L = wrap(sayName(SET.bagDone[n - 1] || ''), w - 40, 20),
         h = 196 + L.length * 24,
         y = H - h - 14;
-      text(`Bag ${n} done`, 14, 48, 40, { w: 700 });
+      text(`Bag ${n} done`, 14, 48, 40, { w: 700, max: W - 176 });
+      shelfBtn();
       mono(`${this.shown} of ${PIECES} pieces`, 14, 72, 14, { c: ICE });
       plate(x, y, w, h, '#0b2f7e', 0.95, 16);
       text(CONFIG.guide, x + 20, y + 34, 22, { w: 700 });
@@ -1891,8 +1906,9 @@ Object.assign(B, {
     }
     // step and progress
     const hx = 14;
-    text(`Bag ${s.bag + 1}, step ${s.n + 1} of ${s.of}`, hx, 38, 28, { w: 700, max: W - 76 });
-    const pw = Math.min(260, W - 90);
+    text(`Bag ${s.bag + 1}, step ${s.n + 1} of ${s.of}`, hx, 38, 28, { w: 700, max: W - 176 });
+    shelfBtn();
+    const pw = Math.min(260, W - 176);
     for (let i = 0; i < s.of; i++)
       rect(hx + i * (pw / s.of), 48, pw / s.of - 3, 6, i < s.n ? RED : i === s.n ? '#fff' : ICE, i > s.n ? 0.35 : 1);
     // the booklet
@@ -1942,7 +1958,12 @@ Object.assign(B, {
               ? okTurn(h.to.p, h.r)
                 ? 'It lines up with the outline. Click it in.'
                 : 'Right spot, wrong way round. Turn it to match the outline.'
-              : s.say;
+              : this.mode === 'build' &&
+                  this.ghosts.length &&
+                  !this.fly.length &&
+                  NOW - Math.max(this.t0 + (s.n ? 0 : 2), this.lastHeld || 0) > (this.step ? 14 : 5)
+                ? 'Tap a piece with red corners. Then tap Click it in.'
+                : s.say;
     const [sx, sy, sw] = R.say;
     const sl = wrap(note, sw - 20, 18);
     const sh = sl.length * 21 + 13;
@@ -2094,10 +2115,16 @@ Object.assign(B, {
       iconOnly: true,
       off: n === STEPS.length - 1
     });
-    const same = n === here;
+    const same = n === here || (this.mode === 'free' && n === STEPS.length - 1);
     button(
       'goto',
-      same ? 'Back to building' : n < here ? 'Take it apart to here' : 'Build up to here',
+      same
+        ? this.mode === 'free'
+          ? 'Back to free building'
+          : 'Back to building'
+        : n < here
+          ? 'Take it apart to here'
+          : 'Build up to here',
       p + a + 8,
       y,
       W - p * 2 - a * 2 - 16,

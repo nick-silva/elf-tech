@@ -62,6 +62,8 @@ const topRight = () =>
     iconOnly: true,
     quiet: true
   });
+const shelfBtn = () =>
+  button('shelfgo', 'Kit shelf', W - PAD() - 44 - 8 - 88, 12, 88, 44, () => go('shelf', { box: SET.id }), { size: 18 });
 const skip = (to, l = 'Skip') => button('skip', l, W - PAD() - 118, 12, 66, 44, () => go(...[].concat(to)), { size: 16 });
 
 /* ---- 1. the front door ---- */
@@ -725,6 +727,7 @@ const plan = (() => {
 SC.plans = {
   enter(a) {
     place(a);
+    this.back = a && a.back;
     this.az = -0.7;
     this.el = 0.42;
     this.v = 0;
@@ -867,6 +870,11 @@ SC.plans = {
     );
     if (!wide) mono('Drawn by J. Volt. Checked by S. Claus.', W / 2, H - 22, 13, { al: 'center', c: ICE, max: W - 40 });
     topRight();
+    if (this.back)
+      button('shelfgo', 'Back to the box', W - p - 124, 64, 124, 44, () => go('shelf', { box: SET.id }), {
+        icon: 'left',
+        size: 17
+      });
   }
 };
 
@@ -1003,5 +1011,18 @@ SC.print = {
       });
     else button('turbo', 'Hold for elf speed', x, yy, w, 60, () => {}, { size: 22, quiet: true });
     topRight();
+    if (!this.done)
+      button(
+        'skip',
+        'Skip',
+        W - PAD() - 118,
+        12,
+        66,
+        44,
+        () => {
+          this.p = 1;
+        },
+        { size: 16 }
+      );
   }
 };

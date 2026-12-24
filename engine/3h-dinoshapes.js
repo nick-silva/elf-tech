@@ -1065,8 +1065,8 @@ Object.assign(SHAPE, {
           v = r * q - a * r * t * q;
         return P(u, y, v);
       },
-      by = h * (k % 2 ? 0.6 : 0.4),
-      m = A - (0.7 * by) / h + 0.42,
+      by = h * (k % 2 ? 0.45 : 0.4),
+      m = A - (0.7 * by) / h + (k % 2 || k === 4 ? 0.34 : 0.42),
       V = [
         C(A, -1, 0),
         C(A, 1, 0),
@@ -1249,7 +1249,8 @@ Object.assign(SHAPE, {
     const c = g.col,
       m0 = g.m.clone();
     g.m.scale(V3(0.84, 1, 1));
-    g.solid(
+    g.box(0, 0, -0.7, 2.9, 2.3, 1);
+    /* a deep stone: nobody drops in behind it */ g.solid(
       [
         [-1.45, 0, -0.2],
         [1.4, 0, -0.2],

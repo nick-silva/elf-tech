@@ -95,7 +95,7 @@ const post = async (what, body) =>
 const patience = () => fs.rmSync(dir + '/data/slow', { recursive: true, force: true });
 
 const errors = [];
-/** Starts everything and gives back page(url, size): a new tab with run(code), until(code), go(url) and close(). */
+/** Starts everything and gives back page(url, size): a new tab with run(code), until(code), go(url), touch(type, ...points) and close(). */
 async function start() {
   const at = await new Promise(r => {
       let t = '';
@@ -141,6 +141,7 @@ async function start() {
         { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: size[0] < 700 },
         sessionId
       );
+    if (size && size[0] < 700) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
     const go = to => send('Page.navigate', { url: to }, sessionId);
     await go(url);
     const run = async code =>
@@ -153,6 +154,9 @@ async function start() {
       run,
       until,
       go,
+      // fingers on the glass: every point is [x, y, id]
+      touch: (type, ...points) =>
+        send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) }, sessionId),
       press: q => run(`document.querySelector('${q}').click()`),
       close: () => send('Target.closeTarget', { targetId })
     };

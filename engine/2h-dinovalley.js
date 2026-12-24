@@ -199,6 +199,11 @@ SETS.dinovalley = {
     [14.5, 1, 7],
     [14.5, 8.2, 7]
   ],
+  // the back corners of the cave behind the crystals, and the slots beside the boiler and the jam shelf
+  plugs: [-1, 1].flatMap(s => [
+    [s * 5.5, 0.4, -13.1, 2.6, 3, 3, ['dinocrystal', 'dinobluff', 'dinomural']],
+    [s * 6.55, 0.4, -10.35, 1.7, 3, 2.7, ['dinoflank', 'dinoboiler', 'dinojars']]
+  ]),
   // play mode extras: the egg that opens, somebody to scratch, and somebody who follows you
   dino: {
     crater: [0, 14.6, -9],

@@ -4,10 +4,24 @@ let ptr = null,
   press = null;
 const pts = new Map();
 let pinch0 = 0;
+// A thumb that lies still on the glass while it holds the phone is not half of a pinch: the other finger works as if it was alone. When the thumb moves, it counts again
+let rest = null;
+const calm = new Map();
+const stir = (id, x, y) => {
+  const c = calm.get(id);
+  if (!c || Math.hypot(x - c.x, y - c.y) < 10) return false;
+  Object.assign(c, { x, y, t: Date.now(), moved: true });
+  return true;
+};
+const asleep = id => {
+  const c = calm.get(id);
+  return !!c && Date.now() - c.t > 250 && !(c.moved && press && press.took);
+};
 stage.addEventListener('pointerdown', e => {
   SND.start();
   FPS.tap(e.clientX / Z, e.clientY / Z);
   pts.set(e.pointerId, [e.clientX / Z, e.clientY / Z]);
+  calm.set(e.pointerId, { x: e.clientX / Z, y: e.clientY / Z, t: Date.now() });
   try {
     stage.setPointerCapture(e.pointerId);
   } catch (_) {}
@@ -16,7 +30,13 @@ stage.addEventListener('pointerdown', e => {
     s.raw('down', e.pointerId, e.clientX / Z, e.clientY / Z, e.pointerType === 'touch');
     return;
   }
-  if (pts.size === 2) {
+  const o = [...pts.keys()][0];
+  if (pts.size === 2 && e.pointerType === 'touch' && asleep(o)) {
+    rest = o;
+    s.grab = s.moving = null;
+    s.pressHeld = 0;
+    dragging = false;
+  } else if (pts.size === 2) {
     const [a, b] = [...pts.values()];
     pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
     if (press && press.took && ptr && s.up) {
@@ -48,8 +68,19 @@ stage.addEventListener('pointermove', e => {
       s.raw('move', e.pointerId, e.clientX / Z, e.clientY / Z);
       return;
     }
-    const o = pts.get(e.pointerId);
-    if (pts.size === 2) {
+    const o = pts.get(e.pointerId),
+      up = stir(e.pointerId, e.clientX / Z, e.clientY / Z);
+    if (rest === e.pointerId) {
+      pts.set(e.pointerId, [e.clientX / Z, e.clientY / Z]);
+      if (!up || (pts.size > 1 && press && press.took)) return;
+      rest = null;
+      pinch0 = 0;
+      dragging = false;
+      press = pts.size > 1 ? null : { x: e.clientX / Z, y: e.clientY / Z, t: NOW };
+      if (press) ptr = { x: press.x, y: press.y, touch: true };
+      return;
+    }
+    if (pts.size === 2 && rest === null) {
       pts.set(e.pointerId, [e.clientX / Z, e.clientY / Z]);
       const [a, b] = [...pts.values()],
         d = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -85,7 +116,12 @@ stage.addEventListener('pointermove', e => {
 const lift = e => {
   if (!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId);
+  calm.delete(e.pointerId);
   const s = SC[scene];
+  if (rest === e.pointerId) {
+    rest = null;
+    return;
+  }
   if (s.raw) {
     s.raw('up', e.pointerId);
     press = null;
@@ -99,7 +135,12 @@ const lift = e => {
   }
   if (press) {
     if (press.took) s.up && s.up(e.clientX / Z, e.clientY / Z);
-    else if (!dragging && e.type === 'pointerup' && s.tap) s.tap(e.clientX / Z, e.clientY / Z);
+    else if (
+      e.type === 'pointerup' &&
+      s.tap &&
+      (!dragging || (NOW - press.t < 0.6 && Math.hypot(e.clientX / Z - press.x, e.clientY / Z - press.y) < 20))
+    )
+      s.tap(e.clientX / Z, e.clientY / Z);
   }
   press = null;
   dragging = false;
@@ -290,6 +331,21 @@ function loop(t) {
     }
   }
 }
+// Back, or a swipe from the edge of the phone: close what is open, else go to the front door. Back at the front door leaves
+const hash0 = location.hash,
+  stay = () => {
+    try {
+      if (scene !== 'gate' && !history.state) history.pushState({ elf: 1 }, '');
+    } catch (e) {}
+  };
+addEventListener('pointerup', stay);
+addEventListener('keyup', stay);
+addEventListener('popstate', () => {
+  if (location.hash !== hash0 || history.state) return;
+  if (!askEl.hidden) closeAsk();
+  else if (scene === 'build' && B.book) B.book = null;
+  else if (scene !== 'gate') go('gate', {});
+});
 let bad = 0;
 function again() {
   try {

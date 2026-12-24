@@ -158,14 +158,23 @@ const FAIR = {
           s
         ]); /* a low gondola pushes from the side, never from above */
     }
-  },
+    {
+      const b = B.beast;
+      if (b && !b.fly) {
+        const a = (b.rv * Math.PI) / 4;
+        for (const k of [-1.25, 0, 1.2]) O.push([b.x + Math.sin(a) * k, b.z + Math.cos(a) * k, 0.9, 0, b.yv, b.yv + 3.5]);
+      }
+    }
+    if (this.shelves) O.push([13.85, -1.6, 0.65, 2.7, 2.6, 5.3, null, 1]);
+  }, // nobody walks in between the llama's legs, and up inside him
   push(p, y) {
     let hit = false;
-    for (const [x, z, hw, hd, y0, y1] of this.obs) {
+    for (const [x, z, hw, hd, y0, y1, , out] of this.obs) {
       if (y > y1 - 0.35 || y + 2.4 < y0) continue;
       const ex = p.x - x,
         ez = p.z - z;
-      if (!hd) {
+      if (out && Math.abs(ex) < hw - 0.2 && Math.abs(ez) < hd - 0.2) continue;
+      /* put there in free building: let him climb down */ if (!hd) {
         const d = Math.hypot(ex, ez),
           R = hw + 0.45;
         if (d >= R - 0.003) continue;
@@ -347,7 +356,9 @@ beforeSet.push(() => {
       if (FAIR.on()) {
         this.open = this.swung = 1;
         FAIR.tipped = false;
-        this.fairRide = null;
+        FAIR.shelves = !B.loose.some(l => /^fairshelf/.test(l.pieces[0].t));
+        /* the prizes on the duck stall are out of reach, as Juniper says. Between the shelves nobody fits */ this.fairRide =
+          null;
         this.brolly = false;
         FAIR.pose();
         FAIR.walls();

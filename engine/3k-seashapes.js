@@ -353,6 +353,10 @@ Object.assign(SHAPE, {
   },
   seasonar(g) {
     const c = g.col;
+    if (seaSolid(g)) {
+      g.box(0, 0, -0.1, 3.4, 1.2, 1.3).box(0, 1.2, -0.5, 3.4, 1.25, 0.6);
+      return;
+    }
     g.box(0, 0, -0.1, 3.4, 1.2, 1.3);
     inside(g, [T3(0, 1.2, -0.2), RX(-0.6)], () => {
       g.box(0, -0.1, 0, 3.4, 1.5, 0.5);
@@ -599,8 +603,13 @@ Object.assign(SHAPE, {
     g.col = c;
   },
   // the garden
+  // for whoever runs around, the big round things get straight sides. On the round ones he slid in between the slopes and stood inside
   seabrain(g) {
     const c = g.col;
+    if (seaSolid(g)) {
+      g.cyl(0, 0, 0, 1.3, 1.3, 1.6, 14).cyl(0, 1.6, 0, 1.3, 0.5, 0.42, 14);
+      return;
+    }
     g.cyl(0, 0, 0, 1.1, 1.25, 0.3, 14);
     g.ball(0, 1.02, 0, 1.3, 14, 0.78);
     g.edge = dark(c);
@@ -710,7 +719,11 @@ Object.assign(SHAPE, {
   },
   seanem(g) {
     const c = g.col;
-    g.cyl(0, 0, 0, 0.7, 0.6, 0.7, 12);
+    if (seaSolid(g)) {
+      g.cyl(0, 0, 0, 0.7, 0.6, 0.7, 12);
+      return;
+    }
+    /* the feelers are soft: solid, they were a cage */ g.cyl(0, 0, 0, 0.7, 0.6, 0.7, 12);
     for (let i = 0; i < 11; i++) {
       const a = i * 0.5712,
         r = i % 2 ? 0.5 : 0.28;
@@ -1283,6 +1296,10 @@ Object.assign(SHAPE, {
   },
   // Blot
   seaperch(g) {
+    if (seaSolid(g)) {
+      g.cyl(0, 0, 0, 2.45, 2.35, 1.2, 9).cyl(0, 1.2, 0, 2.35, 1.8, 0.4, 9);
+      return;
+    }
     const N = 9,
       V = [],
       F = [];

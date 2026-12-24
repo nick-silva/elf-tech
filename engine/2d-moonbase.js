@@ -403,7 +403,7 @@ SETS.moonbase = (() => {
               say: 'Rocks, delivered free, about four billion years ago.',
               parts: [
                 [-14.6, 23.8],
-                [4.4, 23.9],
+                [12, 23.9],
                 [15, 6.6],
                 [1.1, -17.7]
               ].map(([x, z], i) => ['rock', [], i % 2 ? 'moonrock' : 'moondark', x, F, z])

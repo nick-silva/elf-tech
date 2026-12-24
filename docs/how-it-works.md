@@ -40,7 +40,7 @@ the builds as well.
 
 ## Check your changes
 
-`npm test` runs six sets of checks. They need PHP 8.1 or newer, and the mail check also needs OpenSSL. Nothing leaves your computer.
+`npm test` runs seven sets of checks. They need PHP 8.1 or newer, and the mail check also needs OpenSSL. Nothing leaves your computer.
 
 | File | What it checks |
 | --- | --- |
@@ -50,5 +50,6 @@ the builds as well.
 | `test/office.js` | The grown-up's page, with a slow, silent or late server |
 | `test/play.js` | The children's links: no build is lost, moved or opened by the wrong child. And the whole first visit, once for every set |
 | `test/setup.js` | The setup wizard, with the choice of a first set |
+| `test/stuck.js` | Clumsy fingers, the Back button, and running wild in every set without getting stuck |
 
-The last three open the pages in a real Chrome. They need Node 22, and they are skipped if there is no Chrome.
+The last four open the pages in a real Chrome. They need Node 22, and they are skipped if there is no Chrome.

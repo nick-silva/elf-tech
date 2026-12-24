@@ -305,6 +305,23 @@ Object.assign(SHIP, {
       );
     }
     w.seal();
+    // what the camera must not hide behind or sit in: the sails with their yards, and the masts as [x, z, how thick, from, to, how far behind one is too close]
+    const cloth = new World();
+    this.poles = [];
+    for (const p of KIT) {
+      if (gone.has(p.i)) continue;
+      if (['shipsail', 'shipjib', 'shipyard'].includes(p.t))
+        cloth.add(
+          bare(p),
+          M4()
+            .makeRotationY((p.r * Math.PI) / 2)
+            .setPosition(p.x, p.y, p.z),
+          0
+        );
+      else if (p.t === 'shipmast') this.poles.push([p.x, p.z, p.a[1], p.y, p.y + p.a[0], wide ? 1 : 2]);
+      else if (p.t === 'shippillar') this.poles.push([p.x, p.z, 0.3, p.y, p.y + 2.4, 0.2]);
+    }
+    this.cloth = cloth.seal();
     const S = this,
       V = V3(),
       O = V3(),
@@ -334,7 +351,8 @@ Object.assign(SHIP, {
       ray(o, d, max, need, open) {
         if (need === 1 && d.y < 0 && o.y > S.WL + 0.5) max = Math.min(max, (S.WL + 0.4 - o.y) / d.y);
         if (need === 1 && RUN.ride) return max;
-        return w.ray(O.copy(o).applyMatrix4(S.I), D.copy(d).transformDirection(S.I), max, need, open);
+        const m = w.ray(O.copy(o).applyMatrix4(S.I), D.copy(d).transformDirection(S.I), max, need, open);
+        return need === 1 ? S.lens(O, D, m) : m;
       }
     };
     R.w.parts.push({ w: this.deck, ship: true });
@@ -437,6 +455,26 @@ Object.assign(SHIP, {
         said: -1
       };
     }
+  },
+  // where the camera may stand, looking from o along d, in her own frame: in front of a sail, and never in a mast or so close behind one that it fills the picture
+  lens(o, d, m) {
+    if (RUN.swung < 0.5) m = this.cloth.ray(o, d, m, 0, false);
+    let e = m - 0.4;
+    for (let i = 0; i < 2; i++)
+      for (const [x, z, r, lo, hi, back] of this.poles) {
+        const X = o.x - x,
+          Z = o.z - z,
+          y = o.y + d.y * e,
+          a = d.x * d.x + d.z * d.z,
+          b = X * d.x + Z * d.z,
+          q = b * b - a * (X * X + Z * Z - (r + 0.2) ** 2);
+        if (y < lo - 0.5 || y > hi + 0.5 || a < 1e-4 || q < 0) continue;
+        const s = Math.sqrt(q),
+          t = (-b - s) / a,
+          u = (-b + s) / a;
+        if (u > 0 && e > t - 0.4 && e < u + back) e = Math.max(0.2, t - 0.4);
+      }
+    return e + 0.4;
   },
   end() {
     if (!this.on) return;
@@ -942,7 +980,13 @@ shipHook(RUN, 'solid', function (was) {
 shipHook(RUN, 'be', function (was, k) {
   if (this.ride && SHIP.on) SHIP.letGo();
   was(k);
-  if (SHIP.on) SHIP.aboard = SHIP.within(this.p);
+  if (!SHIP.on) return;
+  const p = this.p; // she came home, or was put down, on top of whoever stood there: then he starts on deck
+  if (p.y < SHIP.M.elements[13] + 3.6 && SHIP.off(p.x, p.z) < 0.2) {
+    p.set(...SHIP.PORCH).applyMatrix4(SHIP.M);
+    this.safe.copy(p);
+  }
+  SHIP.aboard = SHIP.within(p);
 });
 // whoever stops aboard is written down at the same spot on the ship, and the ship goes home without us
 shipHook(RUN, 'settle', function (was) {

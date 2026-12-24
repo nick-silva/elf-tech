@@ -14,8 +14,8 @@ canvas,#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{pointer-events:none}
 #stage{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #buttons{position:fixed;left:0;top:0;transform-origin:0 0;z-index:4}
-#buttons button{position:absolute;padding:0;border:0;background:none;color:transparent;font-size:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-#b-scan,#b-turbo{touch-action:none!important;-webkit-touch-callout:none}
+#buttons button{position:absolute;padding:0;border:0;background:none;color:transparent;font-size:0;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#buttons button{-webkit-touch-callout:none}
 #buttons button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #buttons button:disabled{cursor:default;pointer-events:none}
 [hidden]{display:none!important}

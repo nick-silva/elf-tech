@@ -13,7 +13,7 @@ node build.js
 node test/api.js | tail -1
 node test/limits.js | tail -1
 node test/mail.js | tail -1
-for t in office play setup; do node test/$t.js | tail -1; done
+for t in office play setup stuck; do node test/$t.js | tail -1; done
 
 export LFTP_PASSWORD="$SFTP_PASSWORD"
 ftp() { lftp -c "set cmd:fail-exit yes; set net:max-retries 2; set net:timeout 20; set sftp:auto-confirm yes; open --env-password -u \"$SFTP_USERNAME\" \"sftp://$SFTP_HOST\"; $1"; }

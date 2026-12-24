@@ -531,15 +531,17 @@ Object.assign(RUN, {
     if (s.fly) return this.seaFly(s, dt);
     if (this.swung !== this.open) s.rest = false;
     const p = this.p,
-      under = Math.hypot(p.x - s.x, p.z - s.z) < 4 && p.y < s.y - 1.6 && !this.seaIn;
-    if (s.rest) return;
+      under = Math.hypot(p.x - s.x, p.z - s.z) < 4 && p.y < s.y - 1.6 && s.y < p.y + 5.2 && !this.seaIn;
+    /* she comes down to where he can press Board, and waits there */ const door =
+      Math.abs(s.x) < 5.4 && s.z > -3 && s.z < 6 && s.y < 8;
+    /* nobody parks across the hatch: she drifts off over the path */ if (s.rest && !door) return;
     const x = s.x,
       y = s.y,
       z = s.z,
       k = Math.exp(-dt * 2);
     s.vx *= k;
-    s.vz *= k;
-    s.vy = lerp(s.vy, under ? 0 : -2.2, 1 - k);
+    s.vz = lerp(s.vz, door ? 2.6 : 0, 1 - k);
+    s.vy = lerp(s.vy, under || door ? 0 : -2.2, 1 - k);
     this.seaGo(s, SEA.sub, dt, s.vx, s.vy, s.vz, 0, true);
     s.pit = lerp(s.pit, 0, 1 - k);
     s.rol = lerp(s.rol, 0, 1 - k);
@@ -1200,8 +1202,7 @@ Object.assign(RUN, {
     const pd = 14,
       s = this.seaSub;
     rect(pd + 40, 14, Math.min(150, W - 270), 52, NAVY, 0.6);
-    topRight();
-    button('exit', 'Free building', W - PAD() - 44 - 122, 12, 114, 44, () => this.exit(), { size: 17 });
+    this.ways();
     const bs = 56;
     button(
       'who',
@@ -1375,6 +1376,84 @@ seaOn(RUN, 'boxFloor', function (x, z, top) {
     [ox, oz] = this.seaGap({ x, z });
   return h <= top && ox < 0.5 && oz < 0.7 ? Math.max(f, h) : f;
 });
+// a step up to .5 is walked over, so a landing has to look that high too. With the engine's .3 he slid through the rim of rocks, corals and crates and stood inside them
+seaOn(RUN, 'ground', function (x, z, top) {
+  return SEA.old.ground.call(this, x, z, this.air && this.v.y <= 0 && Math.abs(top - this.p.y - 0.3) < 1e-6 ? top + 0.22 : top);
+});
+// can he simply walk away from here? Looks along the floor from where he stands, furthest first, until it is `most` away
+RUN.seaWalk = function (most = 3) {
+  const p = this.p,
+    w = this.w,
+    was = [this.onBeast, w.ny, w.hot, w.top],
+    Q = 0.4,
+    key = (x, y, z) => `${Math.round(x / Q)},${Math.round(y)},${Math.round(z / Q)}`,
+    seen = new Set([key(p.x, p.y, p.z)]),
+    L = [[p.x, p.y, p.z, 0]];
+  let ok = false;
+  for (let n = 0; n < 150 && L.length && !ok; n++) {
+    let b = 0;
+    for (let i = 1; i < L.length; i++) if (L[i][3] > L[b][3]) b = i;
+    const [x, y, z] = L.splice(b, 1)[0];
+    for (let i = 0; i < 8 && !ok; i++) {
+      const a = (i * Math.PI) / 4,
+        X = x + Math.sin(a) * Q,
+        Z = z + Math.cos(a) * Q;
+      if (!this.fits(x + (Math.sin(a) * Q) / 2, y, z + (Math.cos(a) * Q) / 2)) continue;
+      const f = this.ground(X, Z, y + 0.6),
+        k = key(X, f, Z);
+      if (f < -5 || seen.has(k)) continue;
+      seen.add(k);
+      if (
+        !this.fits(X, f, Z) ||
+        B.loose.some(l => l.fig && l !== this.me && Math.abs(l.y - f) < 2 && Math.hypot(l.x - X, l.z - Z) < 1)
+      )
+        continue;
+      const d = Math.hypot(X - p.x, Z - p.z);
+      L.push([X, f, Z, d]);
+      if (d >= most) ok = true;
+    }
+  }
+  [this.onBeast, w.ny, w.hot, w.top] = was;
+  return ok;
+};
+// what to say to somebody who hops at a wall because there is a cog behind it or above it
+RUN.seaHint = function () {
+  const p = this.p,
+    x = Math.abs(p.x),
+    d = Math.hypot(p.x, p.z + 10),
+    T = this.seaHintT || -99;
+  if (NOW - T < 20 || p.y < 0.2 || x > 11 || p.z > 0.5 || p.z < -21) return;
+  const s =
+    p.y > 11
+      ? d < 5.8
+        ? 'That is glass. I did polish it. The way out of the dome is the white arch at the front, by the ship’s wheel.'
+        : ''
+      : x < 7.2 && p.z < -2.6 && p.z > -17.2
+        ? 'If it is on another floor, stand on the round lift and press Lift up.'
+        : 'Too high from out here. Go in at the hatch and take the round lift. It goes to the roof.';
+  if (!s) return;
+  this.seaHintT = NOW;
+  this.tell(s);
+};
+// the hook is for people who are stuck. Hopping under a cog or leaning on a window isn't that, so first see if the way is clear. Asked seven times in one place, it comes all the same
+seaOn(RUN, 'unstick', function () {
+  const p = this.p,
+    H = this.seaHeld;
+  if (!this.stuck || (this.hollow && this.hollow(p)) || !this.seaWalk()) {
+    this.seaHeld = null;
+    return SEA.old.unstick.call(this);
+  }
+  if (!H || Math.hypot(p.x - H.x, p.y - H.y, p.z - H.z) > 4 || NOW - H.t > 15)
+    this.seaHeld = { x: p.x, y: p.y, z: p.z, n: 1, t: NOW };
+  else {
+    H.t = NOW;
+    if (++H.n > 6) {
+      this.seaHeld = null;
+      return SEA.old.unstick.call(this);
+    }
+  }
+  this.stuck = null;
+});
 seaOn(RUN, 'around', function () {
   if (this.lift) return null;
   if (this.ride) return this.seaIn && !this.seaSub.fly ? { label: 'Hop out', fn: () => this.seaOut() } : null;
@@ -1429,6 +1508,20 @@ seaOn(RUN, 'step', function (dt) {
   }
   if (q) this.seaSwim(q, dt);
   SEA.old.step.call(this, dt);
+  {
+    const S = this.stuck,
+      P = this.p,
+      q = { x: P.x, z: P.z };
+    if (this.air && !this.lift && !this.ride && !this.shove(q, P.y) && Math.hypot(q.x - P.x, q.z - P.z) < 0.45) {
+      P.x = q.x;
+      P.z = q.z;
+    }
+    /* falling past an edge: out, never in over the corner */ if (
+      S &&
+      ((S.jumps > 7 && S.push > 1) || (S.push > 1.5 && P.y > 11 && P.y < 12.4 && Math.hypot(P.x, P.z + 10) < 5.8))
+    )
+      this.seaHint();
+  }
   if (!this.seaIn && this.air && this.p.y > -0.5 && this.v.y < -6.5) this.v.y = -6.5; /* water: nobody falls fast */
   if (!this.seaTip && NOW - this.tip > 21.5) {
     this.seaTip = true;

@@ -408,7 +408,7 @@ Object.assign(RUN, {
       const f = this.w.floor(wx, wz, c.y + 1.3, this.gate > 0.5);
       if (
         f < c.y - 4 ||
-        !this.fits(wx, f + 0.02, wz) ||
+        !(this.room || this.fits).call(this, wx, f + 0.02, wz) ||
         B.loose.some(l => l.fig && l !== this.me && Math.hypot(l.x - wx, l.z - wz) < 1.2)
       )
         continue;
@@ -541,9 +541,17 @@ Object.assign(RUN, {
       fr = f(-1.3, 1.9),
       bl = f(1.3, -1.9),
       br = f(-1.3, -1.9),
-      g = Math.max((fl + fr + bl + br) / 4, f(0, 0)),
       y0 = c.y;
-    if (c.air || g < c.y - 0.45) {
+    let g = Math.max((fl + fr + bl + br) / 4, f(0, 0));
+    if (c.air || g < c.y - 0.45)
+      for (const k of [1.75, -1.75]) {
+        const e = f(0, k);
+        if (e > g) g = e;
+      }
+    /* half over an edge it hangs on. If it fell there, it would end up inside whatever it stood on */ if (
+      c.air ||
+      g < c.y - 0.45
+    ) {
       if (!c.air) c.vy = clamp(c.up, 0, 9);
       c.air += dt;
       c.vy -= 26 * dt;

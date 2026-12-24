@@ -166,6 +166,8 @@ const RAILSEATS = {
   1: [1, 0.62, 1.3, 0],
   2: [1, 0.62, 1.3, -1.75]
 };
+// inside the hollow hill, or inside its twelve steps: nobody is ever put down there
+const railHill = (x, z) => (z < -9 && z > -24.3 && Math.abs(x) < 8.8) || (z < -6.4 && z > -10 && x > -13.1 && x < 1.3);
 Object.assign(RUN, {
   // bricks somebody left on the line are not walls. The plough clears them, so they stay out of the solid world
   solid: railOn(function solid() {
@@ -486,13 +488,7 @@ Object.assign(RUN, {
       z0 = RAILSEATS[at][3];
     let to = null;
     const ok = (x, z, top) => {
-      if (
-        Math.abs(x) > bench.R - 2 ||
-        Math.abs(z) > bench.R - 2 ||
-        railOff(x, z) < 2.75 ||
-        (z < -9 && z > -24.3 && Math.abs(x) < 8.8)
-      )
-        return null;
+      if (Math.abs(x) > bench.R - 2 || Math.abs(z) > bench.R - 2 || railOff(x, z) < 2.75 || railHill(x, z)) return null;
       const f = this.w.floor(x, z, top, true);
       if (
         f < -0.5 ||
@@ -580,7 +576,7 @@ Object.assign(RUN, {
       side = (l.x - q.x) * c - (l.z - q.z) * s < 0 ? -1 : 1;
     let to = null;
     const free = (x, z) => {
-      if (Math.abs(x) > 60 || Math.abs(z) > 60 || railOff(x, z) < 2.7 || (z < -9 && z > -24.3 && Math.abs(x) < 8.8)) return null;
+      if (Math.abs(x) > 60 || Math.abs(z) > 60 || railOff(x, z) < 2.7 || railHill(x, z)) return null;
       const f = this.w.floor(x, z, l.y + 1.9, true);
       return f > l.y - 1.6 &&
         this.fits(x, f + 0.02, z) &&

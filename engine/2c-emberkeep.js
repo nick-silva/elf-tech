@@ -145,7 +145,8 @@ SETS.emberkeep = {
     ]
   },
   lever: { at: [2.6, 0.4, 15.4], say: ['Open', 'Close'] },
-  gate: { types: ['port'], at: [0, 3, 0.4], r: 5, drop: 5 },
+  gate: { swing: 1, types: ['port'], at: [0, 3, 0.4], r: 5, drop: 5 },
+  shut: { box: [-4, 7.5, -8.2, 4, 12.6, 0.2], say: 'No door in the library. Stand on the gold lift and press Lift up.' },
   lifts: [
     [-4.2, 1, -8],
     [1.6, 8.2, -5.6],
@@ -349,7 +350,7 @@ SETS.emberkeep = {
           },
           {
             say: 'And along the back. Nobody sneaks up on a lava field.',
-            parts: [-10, -6, -2, 2, 6].map(x => ['lava', [4, 4], 'lava', x, F, -14.1])
+            parts: [-10, -6, -2, 2, 6].map(x => ['lava', [4, 3], 'lava', x, F, -14.6])
           },
           {
             say: 'The road to the gate.',

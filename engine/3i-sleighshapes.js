@@ -895,9 +895,10 @@ Object.assign(SHAPE, {
       const a = (i / n) * 6.2832,
         b = ((i + 1) / n) * 6.2832,
         m = (a + b) / 2,
-        p = (q, R, y) => [Math.cos(q) * R, y, Math.sin(q) * R];
-      g.solid(
-        [p(a, r * 0.88, 0.25), p(m, r, 0), p(b, r * 0.88, 0.25), p(a, t, h), p(b, t, h), [0, 0.3, 0]],
+        p = (q, R, y) => [Math.cos(q) * R, y, Math.sin(q) * R],
+        u = k ? 0 : 0.32;
+      /* the lowest branches hang just high enough to walk under, in and out */ g.solid(
+        [p(a, r * 0.88, 0.25 + u), p(m, r, u), p(b, r * 0.88, 0.25 + u), p(a, t, h), p(b, t, h), [0, 0.3 + u, 0]],
         [
           [1, 0, 3],
           [2, 1, 4],

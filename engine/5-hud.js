@@ -116,7 +116,8 @@ function dot(x, y, r, c = '#fff', a = 1) {
 const BTN = new Map();
 let hover = null;
 const held = {},
-  tapped = new Set(); // tapped remembers a press that came and went between two frames
+  tapped = new Set();
+let fired = 0; // tapped remembers a press that came and went between two frames
 function button(id, label, x, y, w, h, fn, o = {}) {
   let b = BTN.get(id);
   if (!b) {
@@ -124,18 +125,36 @@ function button(id, label, x, y, w, h, fn, o = {}) {
     b = { el };
     el.type = 'button';
     el.id = 'b-' + id;
-    el.addEventListener('click', e => {
-      e.stopPropagation();
-      if (e.detail) {
-        el.blur();
-        const q = el.getBoundingClientRect();
-        if (e.clientX < q.left - 12 || e.clientX > q.right + 12 || e.clientY < q.top - 12 || e.clientY > q.bottom + 12) return;
-      }
+    const fire = () => {
       SND.start();
       if (b.fn && !b.o.off && !wipeTo) {
         if (!b.o.quiet) SND.tap();
         b.fn();
       }
+    };
+    // fingers: a browser sends no click when the finger slid a little, or when another finger is on the glass. So a finger lifted over the button is the press
+    el.addEventListener(
+      'touchend',
+      e => {
+        if (e.cancelable) e.preventDefault();
+        const t = e.changedTouches[0],
+          q = el.getBoundingClientRect();
+        if (b.vis && t.clientX > q.left - 12 && t.clientX < q.right + 12 && t.clientY > q.top - 12 && t.clientY < q.bottom + 12) {
+          fired = Date.now();
+          fire();
+        }
+      },
+      { passive: false }
+    );
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      if (e.detail && Date.now() - fired < 600) return;
+      if (e.detail) {
+        el.blur();
+        const q = el.getBoundingClientRect();
+        if (e.clientX < q.left - 12 || e.clientX > q.right + 12 || e.clientY < q.top - 12 || e.clientY > q.bottom + 12) return;
+      }
+      fire();
     });
     el.addEventListener('pointerenter', () => {
       hover = id;

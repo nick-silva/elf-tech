@@ -20,7 +20,8 @@
   'dinoscope',
   'dinokbody',
   'dinokhead',
-  'dinokwing'
+  'dinokwing',
+  'dinocrystal'
 ].forEach(t => DECOR.add(t));
 // her voice: a long low note that slides up and falls away, with some nose in it. The small ones get what is left over
 SND.pudding = (k = 1) => {
