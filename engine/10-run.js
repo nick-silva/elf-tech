@@ -482,6 +482,7 @@ Object.assign(RUN, {
   leave() {
     CUT.k.value.x = CUT.own.value.x = 0;
     CUT.w.value = 0;
+    this.cutAll(0);
     this.settle();
     SND.music(false);
     if (this.o) {
@@ -1688,6 +1689,7 @@ Object.assign(RUN, {
       S.D = thin && d < far ? far : Math.max(least, Math.min(far, d - 0.4));
       /* a post or a pillar is no reason to come closer */ const near = (C ? this.cd : S.D) + 0.15;
       S.WT = L.filter(l => l < near).length / 4;
+      S.look = true;
     }
     if (!C) {
       this.cd = S.D;
@@ -1717,6 +1719,16 @@ Object.assign(RUN, {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     CUT.at.value.set(p.x, p.y + 1.6, p.z);
+    {
+      const e = cam.position,
+        a = CUT.a.value.copy(CUT.at.value).sub(e),
+        D = (CUT.d.value = a.length()),
+        F = Math.max(1e-4, Math.hypot(a.x, a.z)),
+        hx = a.x / F,
+        hz = a.z / F;
+      a.multiplyScalar(1 / D);
+      CUT.h.value.set(hx, hz, p.x * hx + p.z * hz, F);
+    }
     CUT.k.value.set(1, lerp(2.3, 16, S.w * S.w), p.y + 0.35, on ? 4.6 : 0.3);
     CUT.own.value.copy(CUT.k.value);
     if (this.railOnBoard) CUT.k.value.w = 1.3;
@@ -1728,12 +1740,229 @@ Object.assign(RUN, {
         }
     CUT.w.value = S.w;
     this.o.visible = true;
+    if (S.look) {
+      S.look = false;
+      const q = S.w > 0.01 || S.WT > 0;
+      S.on = q
+        ? 5 | this.between(cam.position, CUT.at.value, p.y + 0.35, 16, 2)
+        : this.between(cam.position, CUT.at.value, p.y + 0.35, 2.5, 7);
+    }
+    if (!C) this.cutAll(7);
+    else if (NOW - this.t0 > 0.3)
+      this.cutAll(S.on); /* the first pictures use it whatever stands there, so that it is ready when it's needed */
     for (const l of B.loose)
       if (l.fig && l !== this.me) {
         const s = Math.hypot(l.x - cam.position.x, l.y + 1.6 - cam.position.y, l.z - cam.position.z) > 1.3;
         for (const o of [l, B.worn(l.fig, 'hat'), B.worn(l.fig, 'gear')]) if (o) o.o.visible = s;
       }
   }, // nobody stands in front of the lens
+  // on: 1 the set, 2 the bench with its toys, 4 everything that moves about
+  cutAll(on) {
+    for (const o of main3.children)
+      if (o.cut && o !== this.o && !(this.cogs && o === this.cogs.o) && o !== this.seaCone && o.visible)
+        o.cut(on & (o === kit ? 1 : o === this.floor ? 2 : 4));
+  },
+  // could anything stand between the lens and him, or right in front of the lens? Looks at the box round every piece, a bit too generously, never too strictly
+  between(eye, him, foot, R, ask) {
+    const dx = him.x - eye.x,
+      dy = him.y - eye.y,
+      dz = him.z - eye.z,
+      D = Math.hypot(dx, dy, dz),
+      F = Math.max(0.01, Math.hypot(dx, dz)),
+      hx = dx / F,
+      hz = dz / F,
+      pts = [];
+    for (let i = 1; i <= 10; i++) {
+      const k = i / 10;
+      pts.push([eye.x + dx * k, eye.y + dy * k, eye.z + dz * k, 0.9 + R * k]);
+    }
+    const near = (b, x, y, z, r) => {
+      const u = Math.max(b[0] - x, 0, x - b[3]),
+        v = Math.max(b[1] - y, 0, y - b[4]),
+        w = Math.max(b[2] - z, 0, z - b[5]);
+      return u * u + v * v + w * w < r * r;
+    };
+    const hit = b => {
+        if (b[4] < foot) return false;
+        if (near(b, eye.x, eye.y, eye.z, 2)) return true;
+        const c = ((b[0] + b[3]) / 2 - eye.x) * hx + ((b[2] + b[5]) / 2 - eye.z) * hz,
+          e = ((b[3] - b[0]) / 2) * Math.abs(hx) + ((b[5] - b[2]) / 2) * Math.abs(hz);
+        if (c - e > F + 0.5 && ((c - e) * F) / D + ((dy < 0 ? b[4] : b[1]) * dy) / D - (eye.y * dy) / D > D - 0.5) return false;
+        /* beside or behind him */ if (b[4] < eye.y && eye.y - ((eye.y - b[4]) * F) / clamp(c + e, 0.5, F) < foot - 1)
+          return false;
+        /* he shows above it */ for (const q of pts) if (near(b, ...q)) return true;
+        return false;
+      },
+      ball = (x, y, z, r) => hit([x - r, y - r, z - r, x + r, y + r, z + r]);
+    let on = 0;
+    const b = B.beast;
+    if (ask & 5) {
+      if (
+        this.ride ||
+        this.fairRide ||
+        this.seaIn ||
+        this.swung ||
+        (typeof SHIP !== 'undefined' && SHIP.on) ||
+        (b && ball(b.x, b.yv + 3, b.z, SET.beast.r + 4))
+      )
+        on = 5;
+      for (const l of B.loose) if (!(on & 4) && l !== this.me && l.o.visible && ball(l.x, l.y + 1.6, l.z, 2)) on |= 4;
+      for (const c of this.raceCars || []) if (ball(c.x, c.y + 1, c.z, 3.5)) on |= 4;
+      if (this.rail) for (const c of this.rail.cars) if (ball(c.x, c.y + 2, c.z, 5)) on |= 4;
+      if (this.seaShoal) on |= 4;
+      /* fish and bubbles go where they like, so in the lab whatever moves always uses it */ for (const c of [
+        this.seaSub,
+        this.seaPet
+      ])
+        if (c && ball(c.x, c.y + 2, c.z, 7)) on |= 4;
+    }
+    const X = (this.boxes = this.boxes && this.boxes.of === this.w ? this.boxes : this.boxUp());
+    if (ask & 1 && !(on & 1) && X.some(hit)) on |= 5;
+    if (ask & 2 && X.bench.some(hit)) on |= 2;
+    return on;
+  },
+  // still pieces as they stand; whatever swings, turns or flies counts everywhere near; and the toys on the bench, two studs at a time
+  boxUp() {
+    const X = [];
+    X.of = this.w;
+    /* X: the set, X.bench: the toys */ const legs = SET.beast ? SET.beast.groups : [];
+    for (const p of KIT) {
+      if (B.beast && legs.includes(p.g)) continue;
+      const b = local(p).box,
+        a = (p.r * Math.PI) / 2,
+        c = Math.abs(Math.cos(a)),
+        s = Math.abs(Math.sin(a)),
+        cx = (b.min.x + b.max.x) / 2,
+        cz = (b.min.z + b.max.z) / 2,
+        hx = (b.max.x - b.min.x) / 2,
+        hz = (b.max.z - b.min.z) / 2,
+        x = p.x + cx * Math.cos(a) + cz * Math.sin(a),
+        z = p.z + cz * Math.cos(a) - cx * Math.sin(a),
+        w = hx * c + hz * s,
+        d = hz * c + hx * s,
+        m = p.g > 2 || (p.g && SET.fair) ? 6 : p.g ? 3 : 0;
+      X.push([x - w - m, p.y + b.min.y - m, z - d - m, x + w + m, p.y + b.max.y + (p.g ? m + 4 : 0), z + d + m]);
+    }
+    const T = bench.g.p,
+      G = new Map();
+    for (let i = 0; i < T.length; i += 9) {
+      const y1 = Math.max(T[i + 1], T[i + 4], T[i + 7]);
+      if (y1 < 0.4) continue;
+      const y0 = Math.min(T[i + 1], T[i + 4], T[i + 7]),
+        x0 = Math.min(T[i], T[i + 3], T[i + 6]),
+        x1 = Math.max(T[i], T[i + 3], T[i + 6]),
+        z0 = Math.min(T[i + 2], T[i + 5], T[i + 8]),
+        z1 = Math.max(T[i + 2], T[i + 5], T[i + 8]);
+      for (let x = Math.floor(x0 / 4); x <= Math.floor(x1 / 4); x++)
+        for (let z = Math.floor(z0 / 4); z <= Math.floor(z1 / 4); z++) {
+          const k = x * 1000 + z,
+            g = G.get(k);
+          if (!g) G.set(k, [x * 4, y0, z * 4, x * 4 + 4, y1, z * 4 + 4]);
+          else {
+            g[1] = Math.min(g[1], y0);
+            g[4] = Math.max(g[4], y1);
+          }
+        }
+    }
+    X.bench = [...G.values()];
+    return X;
+  },
+  // one or two cogs left: a gold ring round each, or an arrow at the edge of the picture when it is somewhere else
+  last() {
+    const L = this.spots.map((s, i) => [s, i]).filter(([, i]) => !SAVE.cogs.includes(i));
+    if (!L.length || L.length > 2) return;
+    const p = this.p;
+    if (this.lastOf !== SET.id + L.length) {
+      this.lastOf = SET.id + L.length;
+      if (NOW - this.t0 > 2) {
+        this.tell(
+          L.length > 1
+            ? 'Two cogs left. The gold arrows know where they are. I should have thought of arrows sooner.'
+            : 'One cog left. Follow the gold arrow.'
+        );
+      }
+    }
+    const put = [];
+    for (const [s] of L) {
+      const v = V3(...s).applyMatrix4(cam.matrixWorldInverse),
+        d = Math.hypot(s[0] - p.x, s[1] - p.y - 1.6, s[2] - p.z),
+        T = Math.tan((cam.fov * Math.PI) / 360),
+        ex = W / 2 - 34,
+        box = this.tipEnd && this.tipEnd[0] > NOW - DT * 1.5 ? this.tipEnd[1] + 32 : 0,
+        top = Math.max(box, this.pickWho ? 260 : 178),
+        low = H - (wide ? 126 : 230),
+        my = (top + low) / 2,
+        ey = (low - top) / 2;
+      let x = v.x / (T * cam.aspect),
+        y = -v.y / T;
+      const z = Math.max(0.01, Math.abs(v.z)),
+        back = v.z > -0.1;
+      x = ((x / z) * W) / 2;
+      y = ((y / z) * H) / 2 + H / 2 - my;
+      if (back) {
+        y = Math.abs(y) + ey;
+      }
+      const k = Math.max(Math.abs(x) / ex, Math.abs(y) / ey),
+        out = back || k > 1;
+      if (out) {
+        x /= k;
+        y /= k;
+      }
+      const beat = 1 + Math.sin(NOW * 4) * 0.08;
+      let X = W / 2 + x,
+        Y = my + y;
+      const r = clamp(260 / d, 13, 44),
+        over = (x0, y0, x1, y1) => {
+          for (const b of BTN.values()) {
+            const q = b.at;
+            if (q && b.seen > NOW - DT * 1.5 && x0 < q[0] + q[2] && x1 > q[0] && y0 < q[1] + q[3] && y1 > q[1]) return q;
+          }
+        };
+      if (!out) {
+        if (!over(X - r, Y - r, X + r, Y + r + 24)) {
+          ring(X, Y, r * beat, GOLD, 3, 0, 6.3, 0.95);
+          if (d > 4) text(`${Math.round(d)}`, X, Y + r + 20, 17, { al: 'center', w: 700, c: '#fff' });
+        }
+        continue;
+      }
+      // an arrow stays off the buttons: it moves in towards the middle until it is clear of them
+      // and two that point the same way go one below the other
+      for (let i = 0; i < 9; i++) {
+        const q = over(X - 30, Y - 30, X + 30, Y + 50),
+          o = put.find(([a, b]) => Math.abs(X - a) < 52 && Math.abs(Y - b) < 79);
+        if (q) X = X > W / 2 ? q[0] - 31 : q[0] + q[2] + 31;
+        else if (o) Y = o[1] + (o[1] + 80 > low ? -80 : 80);
+        else break;
+      }
+      put.push([X, Y]);
+      G2.save();
+      G2.translate(X, Y);
+      G2.rotate(Math.atan2(y, x));
+      G2.scale(beat, beat);
+      G2.beginPath();
+      [
+        [24, 0],
+        [3, -17],
+        [3, -6],
+        [-22, -6],
+        [-22, 6],
+        [3, 6],
+        [3, 17]
+      ].forEach(([a, b], i) => (i ? G2.lineTo(a, b) : G2.moveTo(a, b)));
+      G2.closePath();
+      G2.lineJoin = 'round';
+      G2.strokeStyle = NAVY;
+      G2.lineWidth = 6;
+      G2.stroke();
+      G2.fillStyle = GOLD;
+      G2.fill();
+      G2.restore();
+      if (d > 4) {
+        rect(X - 17, Y + 27, 34, 21, NAVY, 0.75);
+        text(`${Math.round(d)}`, X, Y + 43, 17, { al: 'center', w: 700, c: '#fff' });
+      }
+    }
+  },
   hint() {
     const p = this.p,
       H = (this.clue =
@@ -1824,6 +2053,7 @@ Object.assign(RUN, {
     dot(pd + bs + 17, 52, 7, GOLD);
     dot(pd + bs + 17, 52, 2.6, RED);
     text(`${n} of ${this.spots.length}`, pd + bs + 29, 59, 18, { c: ICE });
+    this.last();
     if (this.pickWho) {
       const F = Object.keys(FIGS),
         bw = 56,
@@ -1887,6 +2117,7 @@ Object.assign(RUN, {
         L = wrap(tip, w - 28, 18),
         h = L.length * 23 + 18,
         y = this.pickWho ? 210 : 80;
+      this.tipEnd = [NOW, y + h];
       plate(wide ? (W - w) / 2 : 14, y, w, h, '#0b2f7e', 0.9, 10);
       L.forEach((l, i) => text(l, wide ? W / 2 : 14 + w / 2, y + 26 + i * 23, 18, { al: 'center' }));
     }

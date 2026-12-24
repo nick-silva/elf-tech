@@ -106,6 +106,18 @@ const WILD = (set, seconds) => `(async () => { try {
     await p.until(`scene === 'shelf'`, 8000);
     assert.deepEqual(await p.run(`[ME.sets.scorpion.cogs, ME.sets.scorpion.done]`), [[2, 5], true]);
   });
+  await test('jumping leaves the camera where it is, and the last two cogs are pointed out', async () => {
+    const r = await p.run(`(async () => {
+      place({ set: 'scorpion' }); place({ step: STEPS.length }); setScene('play');
+      const wait = n => new Promise(ok => { const f = () => (n-- ? requestAnimationFrame(f) : ok()); f(); }), said = [];
+      await wait(20);
+      const far = RUN.dist; for (let i = 0; i < 3; i++) { RUN.jump(); await wait(25); }
+      const same = RUN.dist === far, tell = RUN.tell; RUN.tell = function (s) { said.push(s); return tell.call(this, s); };
+      SAVE.cogs = RUN.spots.map((s, i) => i).slice(2); await wait(150);
+      return [same, said.some(s => /Two cogs left/.test(s))];
+    })()`);
+    assert.deepEqual(r, [true, true]);
+  });
   await p.close();
 
   const all = (await (await fetch(base + 'sets.js')).text()).match(/"id":"[^"]+/g).map(s => s.slice(6));

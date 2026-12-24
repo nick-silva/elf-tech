@@ -187,6 +187,7 @@ function button(id, label, x, y, w, h, fn, o = {}) {
   b.fn = fn;
   b.o = o;
   b.seen = NOW;
+  b.at = [x, y, w, h];
   const key = [x | 0, y | 0, w | 0, h | 0, label, !!o.off, Z].join(),
     px = clamp((40 / Z - w) / 2, 0, 4),
     py = clamp((40 / Z - h) / 2, 0, id === 'sound' || id === 'skip' ? 20 : 4);

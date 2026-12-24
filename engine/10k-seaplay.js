@@ -1203,6 +1203,7 @@ Object.assign(RUN, {
       s = this.seaSub;
     rect(pd + 40, 14, Math.min(150, W - 270), 52, NAVY, 0.6);
     this.ways();
+    this.last();
     const bs = 56;
     button(
       'who',
@@ -1271,6 +1272,7 @@ Object.assign(RUN, {
         L = wrap(tip, w - 28, 18),
         h = L.length * 23 + 18,
         y = this.pickWho ? 210 : 80;
+      this.tipEnd = [NOW, y + h];
       plate(wide ? (W - w) / 2 : 14, y, w, h, '#0b2f7e', 0.9, 10);
       L.forEach((l, i) => text(l, wide ? W / 2 : 14 + w / 2, y + 26 + i * 23, 18, { al: 'center' }));
     } else {

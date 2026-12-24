@@ -190,6 +190,7 @@ SETS.scorpion = {
     [-14.4, 1.8, -20.5]
   ],
   clues: {
+    1: 'The cog in the tent: the sides are canvas, and canvas does not have a door. Walk in at one of the two open ends.',
     6: 'The cog on the very top: double jump onto the ledge over the door. From there you can walk straight up the slope. Really.'
   },
   chat: {

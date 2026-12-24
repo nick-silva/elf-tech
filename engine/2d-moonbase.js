@@ -203,6 +203,9 @@ SETS.moonbase = (() => {
       [PX, 9.1, -17.3],
       [PX, 17.5, -17.3]
     ],
+    clues: {
+      2: 'The cog against the back wall of the dome: there is no door back there. Go round to the front and walk in through the airlock.'
+    },
     cogs: [
       [8.7, 1.9, 22],
       [-5, 2, 3.4],

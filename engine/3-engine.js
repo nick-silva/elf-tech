@@ -276,15 +276,21 @@ void main(){ vC=aC; vX=aX; vec3 p=place(anim(position)); mat4 g=uG[int(aX.x+.5)]
   gl_Position=projectionMatrix*viewMatrix*w; }`;
 // what stands between the camera and whoever is running around: a round window through it, or, with a wall in his back, everything on this side of him. Nothing at or under his feet, apart from the insides of what was cut there. k: on, how wide, his feet, how far in front of him it stops
 const CUTS = `
-uniform vec3 uCutP; uniform vec4 uCutK; uniform float uCutW;
-void cut(vec3 P,bool in_){ if(uCutK.x<.5||(P.y<uCutK.z&&!in_)) return; vec3 e=P-cameraPosition, a=uCutP-cameraPosition; float D=length(a), l=length(e); a/=D; float t=dot(e,a), k=1.-smoothstep(.5,1.1,l);
-  if(t>0.&&(dot(P.xz-uCutP.xz,normalize(a.xz+vec2(1e-5)))<-uCutK.w||t<D-uCutK.w-1.2)) { vec2 h=normalize(a.xz+vec2(1e-5)); float y=cameraPosition.y+e.y*dot(uCutP.xz-cameraPosition.xz,h)/max(dot(e.xz,h),.01)-uCutK.z; /* only what would hide him: a slope that ends below his feet stays whole */ k=max(k,(1.-smoothstep(uCutK.y*.8,uCutK.y*1.08,length(e-a*t)*D/max(t,.01)))*mix(smoothstep(-.5,.1,y),1.,uCutW)); }
+uniform vec3 uCutA; uniform vec4 uCutK,uCutH; uniform float uCutW,uCutD;
+void cut(vec3 P,bool in_){ if(uCutK.x<.5||(P.y<uCutK.z&&!in_)) return; vec3 e=P-cameraPosition; float t=dot(e,uCutA), l=dot(e,e); bool lens=l<1.21, mid=t>0.&&(dot(P.xz,uCutH.xy)-uCutH.z<-uCutK.w||t<uCutD-uCutK.w-1.2); if(!lens&&!mid) return; float k=0.;
+  if(mid){ float y=cameraPosition.y+e.y*uCutH.w/max(dot(e.xz,uCutH.xy),.01)-uCutK.z; /* only what would hide him: a slope that ends below his feet stays whole */ k=(1.-smoothstep(uCutK.y*.8,uCutK.y*1.08,length(e-uCutA*t)*uCutD/max(t,.01)))*mix(smoothstep(-.5,.1,y),1.,max(uCutW,step(1.,uCutK.w))); }
+  if(lens) k=max(k,1.-smoothstep(.5,1.1,sqrt(l)));
   if(k>.98||k>.02&&k>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard; }
 `;
 const CUT = {
     own: { value: new THREE.Vector4(0, 2, 0, 0) },
     /* for the train he sits in */ at: { value: V3() },
-    k: { value: new THREE.Vector4(0, 2, 0, 0) },
+    a: { value: V3(0, 0, 1) },
+    h: { value: new THREE.Vector4() },
+    d: { value: 1 },
+    /* where he is; the way from the lens to him, the same along the ground, and how far */ k: {
+      value: new THREE.Vector4(0, 2, 0, 0)
+    },
     w: { value: 0 }
   },
   NOCUT = { value: new THREE.Vector4(0, 2, 0, 0) };
@@ -295,8 +301,14 @@ uniform float uT,uMode,uAlpha,uClip,uFogN,uFogF,uGlow; uniform vec3 uFog,uTint,u
 #ifdef INST
 varying vec2 vS;
 #endif
+#ifdef CUT
 ${CUTS}
-void main(){ cut(vP,!gl_FrontFacing); float al=abs(uAlpha);
+#endif
+void main(){
+#ifdef CUT
+  cut(vP,!gl_FrontFacing);
+#endif
+  float al=abs(uAlpha);
   if(vIn<.02) discard; if(vC.b>1.2){ vec2 q=mod(floor(gl_FragCoord.xy),2.); if(q.x+q.y>.5) discard; } // glass: one dot in four
   float lim=uClip; if(vCl>0.) lim=vCl;
   if(vP.y>lim) discard;
@@ -318,7 +330,9 @@ void main(){ cut(vP,!gl_FrontFacing); float al=abs(uAlpha);
     c=mix(c,vec3(1.,.93,.80),smoothstep(lim-.22,lim,vP.y)*.85);
   }
   if(uMode>2.5&&uMode<3.5) c=(vX.y>=uHi.x&&vX.y<uHi.y)?vC*(.62+.2*h+.35*d):mix(vC*(.62+.2*h+.35*d),vec3(1.),.62);
+#ifdef CUT
   if(bk&&uCutK.x>.5) c=mix(c,vC*.6,uCutW); // a brick cut open is one plain color, not a hollow box
+#endif
   float f=smoothstep(uFogN,uFogF,distance(cameraPosition,vP)); c=mix(c,uFog,f);
 #ifdef INST
   c=mix(c+vC*vS.y,uFog,vS.x);
@@ -340,8 +354,14 @@ uniform float uClip,uLA,uFogN,uFogF,uLMix,uMode; uniform vec3 uLine,uFog,uGA;
 #ifdef INST
 varying vec2 vS;
 #endif
+#ifdef CUT
 ${CUTS}
-void main(){ cut(vP,false); float la=uLA;
+#endif
+void main(){
+#ifdef CUT
+  cut(vP,false);
+#endif
+  float la=uLA;
 #ifdef INST
   la*=1.-vS.x;
 #endif
@@ -374,7 +394,9 @@ function uniforms(o = {}) {
   };
   const r = {};
   for (const k in u) r[k] = { value: u[k] };
-  r.uCutP = CUT.at;
+  r.uCutA = CUT.a;
+  r.uCutH = CUT.h;
+  r.uCutD = CUT.d;
   r.uCutK = CUT.k;
   r.uCutW = CUT.w;
   return r;
@@ -383,27 +405,42 @@ function uniforms(o = {}) {
 function thing(geo, o = {}, opt = {}) {
   const u = uniforms(o),
     g = new THREE.Group();
-  const D = opt.inst ? { INST: 1 } : {};
-  const M = new THREE.ShaderMaterial({
-    defines: D,
-    uniforms: u,
-    vertexShader: VERT,
-    fragmentShader: FRAG,
-    side: opt.front ? THREE.FrontSide : THREE.DoubleSide,
-    transparent: !!opt.clear,
-    depthWrite: !opt.clear,
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1
-  });
-  const L = new THREE.ShaderMaterial({
-    defines: { ...D },
-    uniforms: u,
-    vertexShader: LVERT,
-    fragmentShader: LFRAG,
-    transparent: true,
-    depthWrite: false
-  });
+  const D = opt.inst ? { INST: 1 } : {},
+    mats = {}; // two ways to draw each thing: plain, and with the cut. The second costs a little on every pixel, so it is only used while something stands in the way
+  const mat = on =>
+    (mats[on] = mats[on] || [
+      new THREE.ShaderMaterial({
+        defines: { ...D, ...(on && { CUT: 1 }) },
+        uniforms: u,
+        vertexShader: VERT,
+        fragmentShader: FRAG,
+        side: opt.front ? THREE.FrontSide : THREE.DoubleSide,
+        transparent: !!opt.clear,
+        depthWrite: !opt.clear,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1
+      }),
+      new THREE.ShaderMaterial({
+        defines: { ...D, ...(on && { CUT: 1 }) },
+        uniforms: u,
+        vertexShader: LVERT,
+        fragmentShader: LFRAG,
+        transparent: true,
+        depthWrite: false
+      })
+    ]);
+  g.cutOn = 0;
+  g.cut = on => {
+    on = on ? 1 : 0;
+    if (on === g.cutOn) return;
+    g.cutOn = on;
+    const [m, l] = mat(on);
+    l.depthTest = g.lines.material.depthTest;
+    g.solid.material = m;
+    g.lines.material = l;
+  };
+  const [M, L] = mat(0);
   g.solid = new THREE.Mesh(geo.mesh ? geo.mesh() : geo[0], M);
   g.lines = new THREE.LineSegments(geo.lines ? geo.lines() : geo[1], L);
   g.solid.frustumCulled = g.lines.frustumCulled = false;
@@ -412,8 +449,7 @@ function thing(geo, o = {}, opt = {}) {
   g.free = () => {
     g.solid.geometry.dispose();
     g.lines.geometry.dispose();
-    M.dispose();
-    L.dispose();
+    for (const k in mats) mats[k].forEach(m => m.dispose());
   };
   return g;
 }
