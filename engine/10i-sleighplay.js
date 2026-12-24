@@ -90,6 +90,7 @@ const SLEIGH = {
   touch(x, y, z, r, n) {
     let deep = 0;
     for (const h of RUN.w.parts) {
+      if (h.off) continue;
       SQ.set(x, y, z);
       if (h.on) SQ.applyMatrix4(h.I);
       const w = h.w,
@@ -1104,7 +1105,7 @@ beforeSet.push(() => {
       step.call(this, dt);
     }, step),
     draw() {
-      if (SLEIGH.on() && !this.sleighFlew && !this.sleighHint && NOW - this.tip > 21.5) {
+      if (SLEIGH.on() && !this.sleighFlew && !this.sleighHint && NOW - this.tip > 21.5 && !(this.msg && NOW - this.msgT < 7)) {
         this.sleighHint = true;
         this.tell('The sleigh is fuelled, brushed and bored. Walk up to it and press Fly.');
       }

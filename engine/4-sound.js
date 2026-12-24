@@ -5,15 +5,17 @@ const SND = (() => {
     hum,
     mot,
     mus = 0,
-    on = true;
-  const REC = {};
+    on = true,
+    REC = {};
   const load = () => {
+    const REC_ = (REC = {}),
+      AC = ac;
     for (const k in RECORDINGS)
       RECORDINGS[k].forEach(u => {
         const put = b =>
-          ac.decodeAudioData(
+          AC.decodeAudioData(
             b,
-            a => (REC[k] = REC[k] || []).push(a),
+            a => (REC_[k] = REC_[k] || []).push(a),
             () => {}
           );
         try {
@@ -43,48 +45,220 @@ const SND = (() => {
     s.start();
     return true;
   };
-  const ok = () => ac && on;
+  /* Keeping the sound alive. A tablet can take the sound away at any time (a call, the lock, another app, Siri) and give it back dead: stopped, or "running" with nothing to hear. So:
+     - whatever was cut off is asked back at once, every second, and at every real tap or key
+     - if the page was away or cut off, if the sound's clock stands still, or if the hum can't be found in what comes out, the next tap or key builds a new sound machine, hum and motor included
+     - while the sound stands still nothing is queued up, so it doesn't all come at once later, and a number that is no number never gets in */
+  let ear,
+    tune = 0,
+    drive = [0, 200],
+    sent = [0, 200],
+    driveT = -1,
+    asleep = false,
+    stale = false,
+    born = 0,
+    asked = 0,
+    built = -1e9,
+    gap = 2000,
+    mark = null,
+    stall = 0,
+    quiet = 0,
+    seen = 0,
+    humT = 0,
+    ends = [],
+    timer = 0;
+  const fin = (...a) => a.every(v => v === undefined || Number.isFinite(v)),
+    hush = p => {
+      if (p && p.catch) p.catch(() => {});
+    };
+  const live = () => ac && (!ac.state || ac.state === 'running' || Date.now() - born < 1500);
+  const ok = () => on && !asleep && live();
+  let bus = null,
+    last = null; // a tune goes through a door of its own, so that the next one can close it
+  const room = d => {
+    const t = ac.currentTime;
+    if (ends.length > 700) ends = ends.filter(e => e > t);
+    if (ends.length > 700) return false;
+    ends.push(t + d);
+    return true;
+  };
+  const wake = () => {
+    if (ac && !asleep && ac.state !== 'running' && ac.resume)
+      try {
+        hush(ac.resume());
+      } catch (e) {}
+  };
+  const open = () => {
+    const C = self.AudioContext || self.webkitAudioContext;
+    if (!C) return false;
+    let c, o, e;
+    try {
+      c = new C();
+      o = c.createGain();
+      o.gain.value = on ? 0.8 : 0;
+      const k = c.createDynamicsCompressor();
+      o.connect(k);
+      e = c.createAnalyser ? c.createAnalyser() : null;
+      if (e) {
+        e.fftSize = 2048;
+        k.connect(e);
+        e.connect(c.destination);
+      } else k.connect(c.destination);
+    } catch (x) {
+      try {
+        if (c) hush(c.close());
+      } catch (y) {}
+      return false;
+    }
+    const old = ac;
+    if (old) {
+      old.onstatechange = null;
+      try {
+        out.disconnect();
+      } catch (x) {}
+      try {
+        hush(old.close());
+      } catch (x) {}
+    }
+    ac = c;
+    out = o;
+    ear = e;
+    hum = mot = nb = bus = last = null;
+    ends = [];
+    stale = false;
+    mark = null;
+    stall = quiet = 0;
+    built = born = Date.now();
+    driveT = -1;
+    c.onstatechange = () => {
+      if (c !== ac) return;
+      if (c.state === 'running') settle();
+      else {
+        if (c.state === 'interrupted') stale = true;
+        if (!asleep) setTimeout(wake, 300);
+      }
+    };
+    wake();
+    if (!old || Object.keys(RECORDINGS).some(k => RECORDINGS[k].length > (REC[k] || []).length)) load();
+    if (old) settle();
+    if (!timer) timer = setInterval(watch, 1000);
+    return true;
+  };
+  const settle = () => {
+    if (tune || hum) SND.hum(tune);
+    if (drive[0] || mot) {
+      driveT = -1;
+      SND.motor(...drive);
+    }
+  };
+  const watch = () => {
+    if (!ac) return;
+    const now = Date.now();
+    if (now - seen < 800) return;
+    seen = now;
+    if (typeof document !== 'undefined' && document.hidden) {
+      mark = null;
+      stall = quiet = 0;
+      return;
+    }
+    asleep = false;
+    if (ac.state && ac.state !== 'running') {
+      mark = null;
+      stall = quiet = 0;
+      wake();
+      return;
+    }
+    const t = ac.currentTime,
+      first = mark === null;
+    stall = t === mark ? stall + 1 : 0;
+    mark = t;
+    if (stall === 2) {
+      stale = true;
+      try {
+        const c = ac,
+          p = c.suspend();
+        p && p.then ? p.then(wake, () => {}) : wake();
+      } catch (e) {}
+    }
+    if (stall || first) return;
+    asked = 0;
+    if (ear && ear.getFloatTimeDomainData && on && hum && tune >= 0.02 && now - humT > 3000) {
+      const a = new Float32Array(ear.fftSize);
+      ear.getFloatTimeDomainData(a);
+      if (!a.every(Number.isFinite)) stale = true;
+      else quiet = a.some(v => v !== 0) ? 0 : quiet + 1;
+      if (quiet > 2) stale = true;
+    }
+    if (!quiet && !stale) gap = 2000;
+  };
+  // a real tap or key: the only moment at which a tablet surely lets a page start its sound
+  const touch = () => {
+    if (!ac) return;
+    const now = Date.now(),
+      cut = ac.state && ac.state !== 'running';
+    asleep = false;
+    if ((stale || (cut && asked && now - asked > 700)) && now - built > gap && open()) {
+      gap = Math.min(gap * 2, 60000);
+      asked = now;
+      return;
+    }
+    if (cut) {
+      asked = asked || now;
+      born = now;
+      wake();
+    }
+  };
   const tone = (f, d = 0.12, type = 'sine', v = 0.2, when = 0, to) => {
-    if (!ok()) return;
-    const t = ac.currentTime + when,
-      o = ac.createOscillator(),
-      g = ac.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f, t);
-    if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(v, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g);
-    g.connect(out);
-    o.start(t);
-    o.stop(t + d + 0.05);
+    if (!ok() || !fin(f, d, v, when, to) || f < 16 || d <= 0 || v <= 0 || !room(when + d)) return;
+    when = Math.max(0, when);
+    f = Math.min(f, ac.sampleRate * 0.45);
+    if (to) to = clamp(to, 1, ac.sampleRate * 0.45);
+    try {
+      const t = ac.currentTime + when,
+        o = ac.createOscillator(),
+        g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(v, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g);
+      g.connect(bus || out);
+      o.start(t);
+      o.stop(t + d + 0.05);
+    } catch (e) {}
   };
   let nb;
   const hiss = (d = 0.2, f = 2000, q = 1, v = 0.2, when = 0, to) => {
-    if (!ok()) return;
-    if (!nb) {
-      nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-      const a = nb.getChannelData(0);
-      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-    }
-    const t = ac.currentTime + when,
-      s = ac.createBufferSource(),
-      b = ac.createBiquadFilter(),
-      g = ac.createGain();
-    s.buffer = nb;
-    s.loop = true;
-    b.type = 'bandpass';
-    b.frequency.setValueAtTime(f, t);
-    if (to) b.frequency.exponentialRampToValueAtTime(to, t + d);
-    b.Q.value = q;
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    s.connect(b);
-    b.connect(g);
-    g.connect(out);
-    s.start(t, Math.random() * 0.5);
-    s.stop(t + d + 0.05);
+    if (!ok() || !fin(d, f, q, v, when, to) || f < 16 || d <= 0 || v <= 0 || !room(when + d)) return;
+    when = Math.max(0, when);
+    f = Math.min(f, ac.sampleRate * 0.45);
+    if (to) to = clamp(to, 1, ac.sampleRate * 0.45);
+    try {
+      if (!nb) {
+        nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+        const a = nb.getChannelData(0);
+        for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+      }
+      const t = ac.currentTime + when,
+        s = ac.createBufferSource(),
+        b = ac.createBiquadFilter(),
+        g = ac.createGain();
+      s.buffer = nb;
+      s.loop = true;
+      b.type = 'bandpass';
+      b.frequency.setValueAtTime(f, t);
+      if (to) b.frequency.exponentialRampToValueAtTime(to, t + d);
+      b.Q.value = q;
+      g.gain.setValueAtTime(v, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      s.connect(b);
+      b.connect(g);
+      g.connect(bus || out);
+      s.start(t, Math.random() * 0.5);
+      s.stop(t + d + 0.05);
+    } catch (e) {}
   };
   const bell = (f, v = 0.12, when = 0, d = 1.1) => {
     tone(f, d, 'sine', v, when);
@@ -95,32 +269,40 @@ const SND = (() => {
   return {
     tone,
     noise: hiss,
+    get ready() {
+      return !!ac;
+    },
+    alone(f) {
+      if (!ok()) return;
+      if (last) last.gain.setTargetAtTime(0, ac.currentTime, 0.05);
+      last = bus = ac.createGain();
+      bus.connect(out);
+      try {
+        f();
+      } finally {
+        bus = null;
+      }
+    },
     sleep(v) {
-      if (ac)
+      asleep = !!v;
+      if (!ac) return;
+      mark = null;
+      if (!v) {
+        stale = true;
+        wake();
+      } else
         try {
-          v ? ac.suspend() : ac.resume();
+          hush(ac.suspend());
         } catch (e) {}
     },
     start() {
-      if (ac) {
-        ac.resume && ac.resume();
-        return;
-      }
-      const C = self.AudioContext || self.webkitAudioContext;
-      if (!C) return;
-      try {
-        ac = new C();
-        out = ac.createGain();
-        out.gain.value = 0.8;
-        const c = ac.createDynamicsCompressor();
-        out.connect(c);
-        c.connect(ac.destination);
-        ac.resume();
-        load();
-      } catch (e) {
-        ac = null;
-      }
+      asleep = false;
+      if (ac) wake();
+      else open();
     },
+    touch,
+    wake,
+    watch,
     get on() {
       return on;
     },
@@ -130,8 +312,12 @@ const SND = (() => {
       return on;
     },
     hum(v) {
-      if (!ac) return;
+      if (!fin(v)) return;
+      if (v !== tune) humT = Date.now();
+      tune = v;
+      if (!live()) return;
       if (!hum) {
+        humT = Date.now();
         hum = ac.createGain();
         hum.gain.value = 0;
         for (const [f, g] of [
@@ -153,7 +339,18 @@ const SND = (() => {
       hum.gain.setTargetAtTime(v, ac.currentTime, 0.6);
     },
     motor(v, f = 200) {
-      if (!ac) return;
+      if (!fin(v, f)) return;
+      const [v0, f0] = sent;
+      drive = [v, f];
+      if (!live() || (!v && !mot)) return;
+      const now = ac.currentTime;
+      if (
+        (mot && driveT >= 0 && v0 === v && f0 === f) ||
+        (mot && v && now - driveT < 0.025 && Math.abs(v - v0) < 0.01 && Math.abs(f - f0) < 30)
+      )
+        return;
+      driveT = now;
+      sent = [v, f];
       if (!mot) {
         const o = ac.createOscillator(),
           g = ac.createGain(),
@@ -334,39 +531,6 @@ const SND = (() => {
       [98, 147.3, 211, 294.6, 402].forEach((f, i) => tone(f, 2.6 - i * 0.35, 'sine', 0.2 / (1 + i * 0.6)));
       hiss(0.6, 1200, 1, 0.1);
     },
-    // quiet music for building: a slow plucked line that never quite repeats
-    music(on) {
-      if (mus) {
-        clearInterval(mus);
-        mus = 0;
-      }
-      if (!on || !ac) return;
-      const S = [50, 57, 62, 63, 66, 67, 69, 70, 73, 74];
-      let i = 0,
-        at = 5;
-      mus = setInterval(() => {
-        if (!ok() || (typeof document !== 'undefined' && document.hidden)) return;
-        const bar = i % 16;
-        if (bar === 0) {
-          tone(N(38), 3.2, 'triangle', 0.07);
-          tone(N(45), 3.2, 'sine', 0.05);
-        }
-        if (bar === 0 || bar === 6 || bar === 10) hiss(0.09, 180, 2, 0.1);
-        if (bar === 4 || bar === 12) hiss(0.05, 900, 3, 0.045);
-        if ([0, 3, 4, 6, 8, 11, 12, 14].includes(bar) && Math.random() < 0.72) {
-          at = clamp(at + Math.round((Math.random() - 0.5) * 4), 1, 9);
-          const f = N(S[at]);
-          tone(f, 0.9, 'triangle', 0.055);
-          tone(f * 2, 0.35, 'sine', 0.022);
-        }
-        i++;
-      }, 210);
-    },
-    step(i) {
-      const s = [0, 2, 4, 7, 9][i % 5] + 12 * Math.floor((i % 10) / 5);
-      bell(N(72 + s), 0.14);
-      bell(N(76 + s), 0.1, 0.08);
-    },
     rip() {
       hiss(0.35, 900, 0.8, 0.5, 0, 5000);
       hiss(0.12, 2500, 1, 0.3, 0.05);
@@ -378,49 +542,21 @@ const SND = (() => {
     },
     knoll() {
       for (let i = 0; i < 8; i++) tone(500 + i * 60, 0.04, 'triangle', 0.06, i * 0.06);
-    },
-    fanfare() {
-      [67, 72, 76, 79, 76, 79, 84].forEach((n, i) => bell(N(n), 0.15, [0, 0.12, 0.24, 0.36, 0.54, 0.66, 0.8][i]));
-    },
-    // the chorus of Jingle Bells (1857), as a music box
-    jingle() {
-      const m = [
-        [76, 1],
-        [76, 1],
-        [76, 2],
-        [76, 1],
-        [76, 1],
-        [76, 2],
-        [76, 1],
-        [79, 1],
-        [72, 1.5],
-        [74, 0.5],
-        [76, 4],
-        [77, 1],
-        [77, 1],
-        [77, 1.5],
-        [77, 0.5],
-        [77, 1],
-        [76, 1],
-        [76, 1],
-        [76, 0.5],
-        [76, 0.5],
-        [79, 1],
-        [79, 1],
-        [77, 1],
-        [74, 1],
-        [72, 4]
-      ];
-      let t = 0.2;
-      for (const [n, d] of m) {
-        bell(N(n + 12), 0.13, t, 1);
-        if (d >= 1) tone(N(n - 24 + (d > 1 ? 0 : 7)), 0.2, 'triangle', 0.1, t);
-        hiss(0.05, 7000, 4, 0.06, t);
-        t += d * 0.24;
-      }
     }
   };
 })();
+for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, SND.touch, true);
+addEventListener(
+  'pointerdown',
+  e => {
+    if (e.pointerType !== 'touch') SND.touch();
+  },
+  true
+);
+addEventListener('focus', SND.wake);
+addEventListener('pageshow', e => {
+  if (e.persisted) SND.sleep(false);
+});
 const buzz = p => {
   try {
     navigator.vibrate && navigator.vibrate(p);

@@ -77,7 +77,7 @@ Object.assign(RUN, {
       E = R - 3,
       H = this.high,
       F = this.foot,
-      arms = Math.max(1.35, B.beast.y + 1.75);
+      arms = bench.hills ? 2.4 : Math.max(1.35, B.beast.y + 1.75);
     let n = 0;
     for (let i = 0; i < F.length; i += 2) {
       const X = x + F[i] * c + F[i + 1] * s,
@@ -192,7 +192,7 @@ Object.assign(RUN, {
       }
     }
     let y = -0.1;
-    if (Math.abs(b.x) < 24 && Math.abs(b.z) < 34)
+    if (bench.hills || (Math.abs(b.x) < 24 && Math.abs(b.z) < 34))
       for (const [x, z] of [
         [0, 0],
         [-4, -2],

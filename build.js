@@ -17,7 +17,8 @@ const put = (f, t) => {
 const parts = JSON.parse(read('engine', 'order.json')).map(f => read('engine', f));
 const app = [read('src', 'config.js'), ...parts].join('\n').split('@@LAND@@').join(read('engine', 'land.txt').trim());
 new Function(app);
-put('play/engine.js', app);
+// leaves out indents and whole-line comments, which saves a phone an eighth of the download
+put('play/engine.js', app.replace(/^[ \t]+/gm, '').replace(/^\/\/.*\n/gm, ''));
 put('play/three.min.js', read('engine', 'three.min.js'));
 put('play/play.js', read('src', 'play.js'));
 // the list of sets, bags and steps for the office comes from the engine itself, so it is never out of date

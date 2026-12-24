@@ -26,7 +26,8 @@ const skyU = {
   uAur: { value: 0 },
   uGrid: { value: 0 },
   uR: { value: new THREE.Vector2(390, 780) },
-  uO: { value: new THREE.Vector2() }
+  uO: { value: new THREE.Vector2() },
+  uH: { value: -9 }
 };
 skyScene.add(
   new THREE.Mesh(
@@ -36,8 +37,8 @@ skyScene.add(
       depthTest: false,
       depthWrite: false,
       vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `precision highp float; varying vec2 q; uniform vec3 a,b; uniform float uT,uAur,uGrid; uniform vec2 uR,uO;
-  void main(){ vec3 c=mix(b,a,smoothstep(0.,1.,q.y));
+      fragmentShader: `precision highp float; varying vec2 q; uniform vec3 a,b; uniform float uT,uAur,uGrid,uH; uniform vec2 uR,uO;
+  void main(){ vec3 c=mix(b,a,uH>-5.?smoothstep(uH,uH+.55,q.y):smoothstep(0.,1.,q.y));
    if(uAur>.01){ float x=q.x*uR.x/600.; for(int i=0;i<3;i++){ float k=float(i); float w=.62+.09*k+.07*sin(x*(1.7+k)+uT*(.22+.07*k)+k*2.)+.03*sin(x*6.+uT*.6);
      float d=q.y-w; float s=smoothstep(-.015,.01,d)*exp(-d*(6.+k*2.)); s*=.55+.45*sin(x*(22.+k*9.)+uT*(.9+k*.4)+sin(x*5.)*2.); c+=s*uAur*mix(vec3(.20,.85,.80),vec3(.45,.60,1.),k*.5)*.55; } }
    if(uGrid>.01){ vec2 p=q*uR+uO; vec2 g=abs(fract(p/22.)-.5); float m=step(.477,max(g.x,g.y)); vec2 G=abs(fract(p/110.)-.5); float n=step(.4955,max(G.x,G.y)); c+=vec3(.55,.75,1.)*uGrid*(m*.10+n*.20); }
@@ -45,7 +46,8 @@ skyScene.add(
     })
   )
 );
-function sky(top = NAVY, bot = MID, aur = 0, grid = 0) {
+function sky(top = NAVY, bot = MID, aur = 0, grid = 0, hor = -9) {
+  skyU.uH.value = hor;
   skyU.a.value.set(...hex(top));
   skyU.b.value.set(...hex(bot));
   skyU.uAur.value = aur;

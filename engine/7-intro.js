@@ -6,6 +6,7 @@ let scene = '',
   wipeTo = null;
 function go(name, arg, quick) {
   if (wipeTo) return;
+  if (name === 'shelf' && scene !== 'news' && NEWS.due()) name = 'news';
   wipeTo = [name, arg];
   wipeT = quick ? 0.45 : 0;
   SND.swoosh();
@@ -135,7 +136,7 @@ SC.gate = {
           bh,
           () => {
             begin();
-            go('build', { resume: 1 });
+            SAVE.done && NEWS.due() ? go('news', { back: 1 }) : go('build', { resume: 1 });
           },
           { kind: 'red', size: 28, shine: 1, a }
         );
@@ -181,11 +182,12 @@ SC.gate = {
           { size: 19, a }
         );
       }
+      const up = done && NEWS.due() ? 'There is a message for you at the kit shelf.' : 'Sound up. The machines have opinions.';
       if (!wide) {
-        const q = width('Sound up. The machines have opinions.', 17) + 24;
+        const q = width(up, 17) + 24;
         rect((W - q) / 2, yy + bh + 67, q, 28, NAVY, 0.75 * a);
-        text('Sound up. The machines have opinions.', W / 2, yy + bh + 87, 17, { al: 'center', a });
-      } else text('Sound up. The machines have opinions.', bx, yy + bh + 90, 17, { a: a * 0.85, c: ICE });
+        text(up, W / 2, yy + bh + 87, 17, { al: 'center', a });
+      } else text(up, bx, yy + bh + 90, 17, { a: a * 0.85, c: ICE });
     }
     topRight();
   },

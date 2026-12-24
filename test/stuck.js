@@ -24,12 +24,14 @@ const WILD = (set, seconds) => `(async () => { try {
   const inside = q => !!q && R.hollow({ x: q[0] ?? q.x, y: q[1] ?? q.y, z: q[2] ?? q.z }), spot = () => R.p.toArray().map(v => v.toFixed(1)).join(', ');
   place({ set: '${set}' }); place({ step: STEPS.length }); setScene('play'); for (let i = 0; i < 15; i++) tick(D);
   const put = (x, y, z) => { R.lift = null; R.ride = false; R.p.set(x, y, z); R.v.set(0, 0, 0); R.air = R.jumps = 0; R.stuck = null; R.trail = []; R.keys.clear(); calls = []; };
-  // shut inside the big bricks on the bench: the hook has to come soon, once, and put him somewhere free
-  for (const q of [[-30, -0.1, 6], [-24, -0.1, 38]]) {
+  // put inside something solid, at three places in every set: he has to be out soon, by himself or by the hook, and stay out
+  const solid = []; for (let i = 0; i < 4000 && solid.length < 3; i++) { const q = [(rnd() - 0.5) * 70, -0.1, (rnd() - 0.5) * 70]; if (inside(q)) solid.push(q); }
+  if (solid.length < 3) found.push('only ' + solid.length + ' solid places to try');
+  for (const q of solid) {
     put(...q); let out = null;
-    for (let t = 0; t < 8 && out === null; t += D) { R.yaw += 0.03; R.keys.add('w'); if (rnd() < 0.05) R.jump(); tick(D); if (calls.length && !R.lift) out = t; }
+    for (let t = 0; t < 8 && out === null; t += D) { R.yaw += 0.03; R.keys.add('w'); if (rnd() < 0.05) R.jump(); tick(D); if (!R.lift && !inside(R.p)) out = t; }
     R.keys.clear(); tick(D);
-    if (out === null || out > 4 || inside(R.p) || calls.length > 1) found.push('shut in at ' + q + ': ' + (out === null ? 'nobody came' : 'out after ' + out.toFixed(1) + ' s, ' + calls.length + ' rescues'));
+    if (out === null || out > 4 || inside(R.p) || calls.length > 1) found.push('shut in at ' + q.map(v => v.toFixed(1)) + ': ' + (out === null ? 'still there after 8 s' : 'out after ' + out.toFixed(1) + ' s') + ', ' + calls.length + ' rescues');
   }
   // running and jumping at things, mostly near the middle
   put(0, -0.05, 33); let way = 0, hold = 0, at = [0, 33, 0];

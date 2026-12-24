@@ -44,6 +44,7 @@ const merge = d => {
       m = (DATA.players[w] = obj(DATA.players[w]));
     m.sets = obj(m.sets);
     if (m !== ME && q.set) m.set = q.set;
+    if (q.news && !m.news) m.news = q.news;
     if (Array.isArray(q.asks)) {
       if (!Array.isArray(m.asks)) m.asks = [];
       for (const a of q.asks) {
@@ -135,6 +136,7 @@ function place(a) {
 }
 const begin = () => {
   DATA.started = true;
+  if (!ME.news && !NEWS.played()) ME.news = 1;
   store();
 };
 place();
@@ -247,7 +249,11 @@ function obey(o) {
   if (same && scene === 'build' && set === SET.id && !['jump', ''].includes(B.mode)) {
     B.ask = false;
     B.jumpTo(clamp(step, 0, STEPS.length));
-  } else go('build', { who, set, step });
+  } else {
+    const m = (DATA.players[who] = obj(DATA.players[who]));
+    if (!m.news && !NEWS.played(m)) m.news = 1;
+    /* the first build of a new player, started from the office */ go('build', { who, set, step });
+  }
   const s = setParts(set),
     n = Math.min(step, s.steps);
   let k = n,
@@ -500,7 +506,9 @@ SC.shelf = {
       });
       b.position.z = 0;
     });
-    this.sel = this.ids.indexOf(a.box);
+    this.tour = this.glint = a.news ? NOW : 0;
+    if (a.news) this.y = RM ? this.end : 0;
+    this.sel = a.news ? -1 : this.ids.indexOf(a.box);
     if (this.sel >= 0) this.take(this.sel, true);
     else say('The kit shelf. Pick a box.');
   },
@@ -516,9 +524,9 @@ SC.shelf = {
       bx = (this.box = wide ? [0, 108, W, H - 192] : [0, 138, W, H - 210]),
       one = wide && n < 4;
     this.pitch = 7.9;
-    this.cols = wide ? Math.min(n, clamp(Math.floor(W / (bx[3] / 16.6) / 9.6), 3, 6)) : 2;
-    this.gap = one ? 11 : wide ? 9.6 : 9.1;
-    this.R = wide ? (one ? 7.4 : 8.3) : 9.4;
+    this.cols = wide ? Math.min(n, clamp(Math.floor((W - 20) / (bx[3] / 16.6) / 10.7), 3, 6)) : 2;
+    this.gap = one ? 11.4 : wide ? 10.7 : 10.4;
+    this.R = wide ? (one ? 7.4 : 8.3) : 11.1;
     this.u = Math.min(bx[2], bx[3]) / 2 / this.R;
     const rows = (this.rows = Math.ceil(n / this.cols)),
       V = (this.V = bx[3] / this.u),
@@ -536,10 +544,11 @@ SC.shelf = {
       last = Math.min(this.cols, this.ids.length - r * this.cols),
       c = i % this.cols,
       w = wide && this.rows === 1 ? last : this.cols;
-    return [(c - (w - 1) / 2) * this.gap, -r * this.pitch];
+    return [(c - (w - 1) / 2) * this.gap - 1.15, -r * this.pitch];
   },
   // one row up or down, by button or arrow key
   roll(d) {
+    this.tour = 0;
     this.goal = clamp((this.goal ?? this.y) + d * this.pitch, 0, this.end);
     this.vy = 0;
   },
@@ -621,6 +630,7 @@ SC.shelf = {
     this.bags = [];
   },
   drag(dx, dy = 0) {
+    this.tour = 0;
     if (this.st) this.spin += dx * 0.01;
     else {
       this.y -= dy / this.u;
@@ -644,7 +654,7 @@ SC.shelf = {
     this.spin = 0;
     if (!quiet) {
       SND.lift();
-      SND.reed([62, 63, 66, 67, 66], 0.1, 0.16);
+      SND.pick(this.ids[i]);
     }
     const s = SETS[this.ids[i]];
     say(s.name + '. ' + s.blurb);
@@ -680,6 +690,17 @@ SC.shelf = {
       B = shelf.boxes[sel];
     this.z = lerp(this.z, this.st ? 1 : 0, this.st === 2 ? 1 : 1 - Math.exp(-DT * 6));
     const z = this.z;
+    if (this.tour && (this.st || dragging || pts.size)) this.tour = 0;
+    /* straight from Juniper: past the empty stands, down to the new boxes, unless he takes over */ if (
+      this.tour &&
+      !RM &&
+      NOW - this.tour > 1.6
+    ) {
+      this.vy = 0;
+      this.goal = null;
+      this.y = Math.min(this.end, this.y + DT * Math.min(8, (NOW - this.tour - 1.6) * 6));
+      if (this.y >= this.end) this.tour = 0;
+    }
     if (Math.abs(this.spin) > 0 && !dragging) this.spin *= Math.exp(-DT * 2.5);
     if (this.goal != null) {
       this.y = lerp(this.y, this.goal, 1 - Math.exp(-DT * 10));
@@ -703,6 +724,7 @@ SC.shelf = {
       b.visible = (me && z > 0.02) || (z < 0.97 && Math.abs(home[1] + 3 - mid) < this.V / 2 + 5);
       b.position.set(home[0] * k + off, home[1] * k + (me ? z * (Math.sin(NOW * 1.3) * 0.12 + 0.15) : 0), 0);
       b.rotation.y = me ? (z > 0.02 ? this.spin : 0) + Math.sin(NOW * 0.7) * lerp(0.04, 0.12, z) : Math.sin(NOW * 0.7 + i) * 0.04;
+      TROPHY.place(i, b, z, sel, this.st);
     });
     shelf.planks.forEach((q, i) => {
       q.position.y = -i * this.pitch * (1 - z);
@@ -735,10 +757,14 @@ SC.shelf = {
       }
     });
     frame(
-      V3(0, this.st === 2 ? lerp(3, 2.6, o) : lerp(this.top - this.y, 3, z), this.st === 2 ? 3.4 * o : 0),
+      V3(
+        wide || this.st === 2 ? 0 : z * 1.1,
+        this.st === 2 ? lerp(3, 2.6, o) : lerp(this.top - this.y, 3, z),
+        this.st === 2 ? 3.4 * o : 0
+      ),
       z * 0.12,
       this.st === 2 ? lerp(0.12, 0.5, o) : 0.1,
-      this.st === 2 ? lerp(5.6, wide ? 8.4 : 7.4, ease(t / 1.2)) : lerp(this.R, 5.6, z),
+      this.st === 2 ? lerp(5.6, wide ? 8.4 : 7.4, ease(t / 1.2)) : lerp(this.R, wide ? 5.6 : 6.6, z),
       wide
         ? [0, lerp(this.box[1], 90, z), W, lerp(this.box[3], H - 200, z)]
         : [0, lerp(this.box[1], 130, z), W, lerp(this.box[3], H - 340, z)],
@@ -772,6 +798,13 @@ SC.shelf = {
         rect(x, c[1] - bar - 8, w, 8, NAVY);
         rect(x + 1, c[1] - bar - 7, (w - 2) * k, 6, v.done ? GOLD : '#fff');
       }
+      if (NEWS.isNew(S.id)) NEWS.sign(x, Math.max(y, by - 6), w, i);
+      if (this.glint && NOW - this.glint < 14 && !TROPHY.won(S.id)) {
+        const q = project(b.position.x + 5.15, b.position.y + 2.7, 0.6),
+          e = (NOW * 0.8 + i * 0.37) % 1.5;
+        if (e < 0.9 && q[1] > by && q[1] < foot)
+          this.shine = [...(this.shine || []), [q[0], q[1], 13 * Math.sin((e / 0.9) * Math.PI), e]];
+      }
       this.at.push({ i, x, y: top, w, h: end - top });
       button('box' + i, S.name, x, top, w, end - top, () => this.take(i), { draw: false, quiet: true });
       BTN.get('box' + i).el.style.pointerEvents = 'none';
@@ -780,6 +813,8 @@ SC.shelf = {
     G2.fillRect(0, 0, W, by - 12);
     G2.fillStyle = grad(0, by - 12, 0, by + 2, '#0a2a70', 1, 0);
     G2.fillRect(0, by - 12, W, 14);
+    (this.shine || []).forEach(q => twinkle(...q));
+    this.shine = null;
     if (!this.end) return;
     G2.fillStyle = grad(0, foot - 14, 0, foot + 6, '#1450b8', 0, 1);
     G2.fillRect(0, foot - 14, W, 20);
@@ -809,6 +844,7 @@ SC.shelf = {
     );
   },
   pinch(k) {
+    this.tour = 0;
     if (!this.st && pts.size < 2) {
       this.goal = null;
       this.y = clamp(this.y + Math.log(k) * 14, 0, this.end);
@@ -833,7 +869,7 @@ SC.shelf = {
         : this.st
           ? s
             ? s.done && s.step >= S.steps
-              ? 'Finished. Every piece where the drawing says.'
+              ? TROPHY.line(id) || 'Finished. Every piece where the drawing says.'
               : `You are ${Math.round((s.step / S.steps) * 100)}% of the way through this one.`
             : `${S.count} pieces. ${S.blurb}`
           : NOW - (this.msg || -9) < 3.5
@@ -920,10 +956,10 @@ const shadow = (() => {
     new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { r: { value: new THREE.Vector2(0.27, 0.29) } },
+      uniforms: { r: { value: new THREE.Vector2(0.27, 0.29) }, c: { value: V3(0.02, 0.08, 0.26) } },
       vertexShader: 'varying vec2 q; void main(){ q=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader:
-        'precision mediump float; varying vec2 q; uniform vec2 r; void main(){ vec2 d=max(abs(q)-r,0.); gl_FragColor=vec4(.02,.08,.26,.6*smoothstep(.17,0.,length(d))); }'
+        'precision mediump float; varying vec2 q; uniform vec2 r; uniform vec3 c; void main(){ vec2 d=max(abs(q)-r,0.); gl_FragColor=vec4(c,.6*smoothstep(.17,0.,length(d))); }'
     })
   );
   m.rotation.x = -Math.PI / 2;
@@ -1112,7 +1148,7 @@ Object.assign(B, {
       };
     });
     this.batches.forEach((b, k) => {
-      const q = new Batch(b.p, b.n, { uLA: 0.6, uFog: V3(...hex('#b4cff2')) });
+      const q = new Batch(b.p, b.n, { uLA: 0.6, uFog: V3(...hex(AREAS.mat())) });
       mat3.add(q.o);
       this.batches.set(k, q);
     });
@@ -1485,6 +1521,7 @@ Object.assign(B, {
     this.elT = 0.5;
     SAVE.step = n;
     SAVE.placed = [];
+    if (SAVE.done) SAVE.sung = true;
     if (n < STEPS.length) SAVE.done = SAVE.done && false;
     store();
   },
@@ -1503,7 +1540,8 @@ Object.assign(B, {
     this.elT = 0.3;
     this.azT = Math.round(this.azT / 6.283) * 6.283 + 0.45;
     this.ev = 0;
-    SND.gong();
+    this.first = !SAVE.sung;
+    SND.pick();
   },
 
   /* ---- each frame ---- */
@@ -1578,7 +1616,7 @@ Object.assign(B, {
       cam.position.y -= 0.1;
       cam.updateMatrixWorld();
     }
-    sky('#0f3f9e', '#2b7be0', this.mode === 'finale' ? 0.8 * ease((NOW - this.t0) / 3) : 0, 0.35);
+    AREAS.behind(this.az, cam.position.distanceTo(this.foc), this.mode === 'finale' ? 0.8 * ease((NOW - this.t0) / 3) : 0);
     const pul = 0.5 + 0.5 * Math.sin(NOW * 5),
       h = this.held;
     const sig = h ? h.key + '|' + (h.to ? h.to.p.i : '') : '-';
@@ -1709,7 +1747,7 @@ Object.assign(B, {
     R3.setScissorTest(true);
     R3.setScissor(x, H - y - h, w, h);
     R3.setViewport(x, H - y - h, w, h);
-    R3.setClearColor(0xb4cff2, 1);
+    R3.setClearColor(parseInt(AREAS.mat().slice(1), 16), 1);
     R3.clear();
     R3.render(mat3, matCam);
     R3.setScissorTest(false);
@@ -2002,6 +2040,7 @@ Object.assign(B, {
       text(String(s.bag + 1), x + w / 2, y + hh / 2 + q * 0.105, q * 0.3, { al: 'center', w: 700 });
       button('tear', 'Open bag ' + (s.bag + 1), x, y, w, hh, () => this.tear(), { draw: false, quiet: true });
     }
+    if (AREAS.a) rect(R.ctl[0] - 6, R.ctl[1] + (wide ? 4 : -6), R.ctl[2] + 12, R.ctl[3] + 12, NAVY, 0.72);
     const [cx, cy, cw, ch] = R.ctl,
       k = (cw - 16) / 3,
       on = this.mode === 'build',
@@ -2143,7 +2182,6 @@ Object.assign(B, {
           0.8,
           () => {
             this.want.cap = 1;
-            SND.reed([62, 63, 66, 67, 69, 70, 73, 74], 0.1, 0.14);
           }
         ],
         [
@@ -2166,8 +2204,18 @@ Object.assign(B, {
         [
           6.6,
           () => {
-            SND.jingle();
-            sparks(W / 2, H * 0.3, 70, ['#fff', RED, GOLD], 460);
+            if (this.first) {
+              SAVE.sung = true;
+              store();
+              SND.finished();
+            }
+            /* the big tune is for the first time only. Whoever builds it again hears the short theme */ sparks(
+              W / 2,
+              H * 0.3,
+              70,
+              ['#fff', RED, GOLD],
+              460
+            );
           }
         ]
       ];

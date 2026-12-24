@@ -344,8 +344,21 @@ addEventListener('popstate', () => {
   if (location.hash !== hash0 || history.state) return;
   if (!askEl.hidden) closeAsk();
   else if (scene === 'build' && B.book) B.book = null;
-  else if (scene !== 'gate') go('gate', {});
+  else if (scene === 'play' && !(NOW - backT < 5)) {
+    backT = NOW;
+    stay2();
+    RUN.tell('Go back once more to leave play mode.');
+  } else if (scene === 'play') {
+    stay2();
+    go('build', {});
+  } else if (scene !== 'gate') go('gate', {});
 });
+let backT = -9;
+const stay2 = () => {
+  try {
+    history.pushState({ elf: 1 }, '');
+  } catch (e) {}
+}; // a thumb that slips over the edge of a phone is a Back. It never throws anybody out of play mode by itself
 let bad = 0;
 function again() {
   try {
@@ -353,12 +366,24 @@ function again() {
       t = Date.now();
     if (t - (self.sessionStorage.getItem(k) | 0) * 1000 < 60000) return;
     self.sessionStorage.setItem(k, Math.floor(t / 1000));
+    if (scene === 'play' || scene === 'build' || scene === 'shelf') self.sessionStorage.setItem(KEY + '-was', scene);
     location.reload();
   } catch (e) {}
 }
+// after a restart like that he is put back where he was, not at the front door
+function whereWas() {
+  try {
+    const k = KEY + '-was',
+      w = self.sessionStorage.getItem(k);
+    self.sessionStorage.removeItem(k);
+    return ['play', 'build', 'shelf'].includes(w) && DATA.started && (w !== 'play' || SAVE.done) ? w : null;
+  } catch (e) {
+    return null;
+  }
+}
 function boot() {
   resize();
-  setScene('gate');
+  setScene(whereWas() || 'gate');
   sendAsks();
   setInterval(sendAsks, 60000);
   helloLoop();

@@ -746,7 +746,7 @@ Object.assign(B, {
       });
       B4(1, 'fcap', Q.cap[this.want.cap], y0, () => {
         this.want.cap = 1 - this.want.cap;
-        SND.reed(this.want.cap ? [62, 66, 69, 74] : [74, 69, 66, 62], 0.1, 0.12);
+        SND.rise(!this.want.cap);
       });
       B4(2, 'fscorp', Q.beast, y0, () => {
         this.mv.hit = 1;

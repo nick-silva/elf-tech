@@ -327,13 +327,14 @@ class Place {
   push(p, y, r, open) {
     let hit = false;
     for (const h of this.parts) {
+      if (h.off) continue;
       if (!h.on) {
         hit = h.w.push(p, y, r, open) || hit;
         continue;
       }
       PL.set(p.x, y, p.z).applyMatrix4(h.I);
-      if (h.w.push(PL, y, r, open)) {
-        PL.applyMatrix4(h.M);
+      if (h.w.push(PL, PL.y, r, open)) {
+        /* its own height: a door that has sunk into the ground is out of the way */ PL.applyMatrix4(h.M);
         p.x = PL.x;
         p.z = PL.z;
         hit = true;
@@ -344,8 +345,20 @@ class Place {
   floor(x, z, top, open) {
     let best = -99;
     for (const h of this.parts) {
+      if (h.off) continue;
       let X = x,
         Z = z;
+      if (h.part) {
+        PL.set(x, 0, z).applyMatrix4(h.I);
+        const f = h.w.floor(PL.x, PL.z, top - h.M.elements[13], open) + h.M.elements[13];
+        if (f > best) {
+          best = f;
+          this.ny = h.w.ny;
+          this.hot = h.w.hot;
+          this.top = h;
+        }
+        continue;
+      }
       if (h.on) {
         PL.set(x, 0, z).applyMatrix4(h.I);
         X = PL.x;
@@ -364,6 +377,7 @@ class Place {
   ray(o, d, max, need, open) {
     this.back = false;
     for (const h of this.parts) {
+      if (h.off) continue;
       const l = h.on
         ? h.w.ray(PO.copy(o).applyMatrix4(h.I), PD.copy(d).transformDirection(h.I), max, need, open)
         : h.w.ray(o, d, max, need, open);
@@ -379,27 +393,28 @@ class Place {
     const G = Array.from({ length: 16 }, M4),
       v = V3();
     for (const h of this.parts)
-      for (const k of h.g ? [0, 0.2, 0.4, 0.6, 0.8, 1] : [0]) {
-        if (h.g) SET.moves(G, { open: k, cap: 0, wake: 0, hit: 0 });
-        const T = h.w.tri;
-        for (let i = 0; i < T.length; i += 9) {
-          let a = 1e9,
-            b = 1e9,
-            c = -1e9,
-            d = -1e9,
-            y = -1e9;
-          for (let j = 0; j < 9; j += 3) {
-            v.set(T[i + j], T[i + j + 1], T[i + j + 2]);
-            if (h.g) v.applyMatrix4(G[h.g]);
-            a = Math.min(a, v.x);
-            b = Math.min(b, v.z);
-            c = Math.max(c, v.x);
-            d = Math.max(d, v.z);
-            y = Math.max(y, v.y);
+      if (!h.part)
+        for (const k of h.g ? [0, 0.2, 0.4, 0.6, 0.8, 1] : [0]) {
+          if (h.g) SET.moves(G, { open: k, cap: 0, wake: 0, hit: 0 });
+          const T = h.w.tri;
+          for (let i = 0; i < T.length; i += 9) {
+            let a = 1e9,
+              b = 1e9,
+              c = -1e9,
+              d = -1e9,
+              y = -1e9;
+            for (let j = 0; j < 9; j += 3) {
+              v.set(T[i + j], T[i + j + 1], T[i + j + 2]);
+              if (h.g) v.applyMatrix4(G[h.g]);
+              a = Math.min(a, v.x);
+              b = Math.min(b, v.z);
+              c = Math.max(c, v.x);
+              d = Math.max(d, v.z);
+              y = Math.max(y, v.y);
+            }
+            f(a, b, c, d, y);
           }
-          f(a, b, c, d, y);
         }
-      }
   }
 }
 const PL = V3(),
@@ -464,11 +479,9 @@ Object.assign(RUN, {
     this.gate = 0;
     this.stung = -9;
     this.idle = 0;
-    if (!this.floor) {
-      this.floor = thing(bench.g, { uLA: 0.55, uFog: V3(...hex('#1450b8')), uFogN: 70, uFogF: 170 });
-    }
+    this.floor = AREAS.floor();
     main3.add(this.floor);
-    this.spots = [...SET.cogs, ...BENCHCOGS];
+    this.spots = [...SET.cogs, ...AREAS.cogs()];
     SAVE.cogs = (Array.isArray(SAVE.cogs) ? SAVE.cogs : []).filter(i => i < this.spots.length);
     this.cogs = new Batch({ key: 'cog', t: 'cog', a: [], c: 'gold' }, this.spots.length, { uLA: 0.7 });
     this.cogs.o.u.uCutK = NOCUT;
@@ -985,6 +998,7 @@ Object.assign(RUN, {
       !this.air &&
       !this.onBeast &&
       !(this.w.top.g && this.swung) &&
+      !this.w.top.part &&
       !this.onHot &&
       p.y > -0.3 &&
       (!t || Math.hypot(p.x - t[0], p.y - t[1], p.z - t[2]) > 2.5) &&
@@ -1421,7 +1435,7 @@ Object.assign(RUN, {
         v.y = 0;
         this.air = 0;
         this.jumps = 0;
-        if (NOW - (this.safeT || 0) > 0.7 && p.y > -0.2 && !this.onBeast && !(w.top.g && this.swung)) {
+        if (NOW - (this.safeT || 0) > 0.7 && p.y > -0.2 && !this.onBeast && !(w.top.g && this.swung) && !w.top.part) {
           this.safeT = NOW;
           this.safe.copy(p);
         }
@@ -1506,7 +1520,7 @@ Object.assign(RUN, {
         (!this.swung && Math.hypot(p.x - g.at[0], p.z - g.at[1]) < g.r && Math.abs(p.y - g.at[2]) < 5);
       const o = this.gate;
       this.gate = clamp(this.gate + (near ? DT : -DT) * 1.8);
-      if (near && o === 0) SND.stone();
+      if (near && o === 0) SND.gate();
       const HG = this.halves(this.swung);
       this.doors.forEach(d => {
         d.o.matrix.makeRotationY((d.p.r * Math.PI) / 2).setPosition(d.p.x, d.p.y - ease(this.gate) * g.drop, d.p.z);
@@ -1528,9 +1542,9 @@ Object.assign(RUN, {
           let a = Math.atan2(p.x - l.x, p.z - l.z) / (Math.PI / 4);
           a += 8 * Math.round((l.rv - a) / 8);
           l.r = lerp(l.rv, a, 0.35);
-          if (d < 3 && !this.seen['hi' + l.fig]) {
+          if (d < 3 && !this.seen['hi' + l.fig] && !(this.bub && this.bub.l !== l) /* nobody talks over somebody else */) {
             this.seen['hi' + l.fig] = 1;
-            this.talk(l);
+            if (!this.bub) this.talk(l);
           }
         } else {
           if (l.r0 != null) {
@@ -1571,7 +1585,11 @@ Object.assign(RUN, {
     // cogs
     this.cogs.begin();
     this.spots.forEach((s, i) => {
-      if (SAVE.cogs.includes(i)) return;
+      if (SAVE.cogs.includes(i)) {
+        const r = QUEST.rack(i);
+        if (r) this.cogs.add(...r);
+        return;
+      }
       if (this.touches(s)) {
         SAVE.cogs.push(i);
         store();
@@ -1579,12 +1597,7 @@ Object.assign(RUN, {
         sparks(q[0], q[1], 26, ['#fff', GOLD, GOLD], 240);
         SND.step(SAVE.cogs.length);
         buzz(20);
-        if (SAVE.cogs.length === this.spots.length) {
-          SND.fanfare();
-          this.tell('That is every cog in the place. The gearbox runs again, and so does the cocoa machine. Outstanding work.');
-          for (let k = 0; k < 5; k++)
-            setTimeout(() => sparks(W * Math.random(), H * 0.3 * Math.random() + 60, 50, ['#fff', RED, GOLD], 380), k * 300);
-        }
+        QUEST.found(SAVE.cogs.length, this.spots.length);
         return;
       }
       this.cogs.add(s[0], s[1] + Math.sin(NOW * 2 + i) * 0.15, s[2], 1.15, QT.setFromEuler(EU.set(0, NOW * 2 + i, 0)), 0, 0.25);
@@ -1592,7 +1605,8 @@ Object.assign(RUN, {
     this.cogs.end();
     this.hint();
     // the runner
-    const ak = (this.ak = lerp(this.ak || 0, this.air > 0.08 ? 1 : 0, 1 - Math.exp(-DT * 16))),
+    const ck = (this.ck = lerp(this.ck || 0, this.carry ? 1 : 0, 1 - Math.exp(-DT * 12))),
+      ak = (this.ak = lerp(this.ak || 0, this.air > 0.08 && !this.carry ? 1 : 0, 1 - Math.exp(-DT * 16))),
       u = this.o.u.uG.value,
       a = Math.sin(this.walk) * clamp(this.sp / 6),
       air = this.air > 0.08,
@@ -1604,17 +1618,26 @@ Object.assign(RUN, {
         : Math.abs(Math.sin(this.walk)) * 0.12 * clamp(this.sp / 6) + (this.sp < 0.5 ? Math.sin(NOW * 2.4) * 0.015 : 0);
     u[0].makeTranslation(0, 0.1 + bob, 0).multiply(M4().makeRotationX(clamp(this.sp / 8) * 0.14));
     const L = (i, ...q) => u[i].copy(u[0]).multiply(pivot(...q));
-    L(1, -0.45, 1.38, 0, lerp(a * 1.1 * (1 - wk), -2.4, ak), wv[2], lerp(wv[0], -0.4, ak));
-    L(2, 0.45, 1.38, 0, lerp(-a * 1.1, -2.4, ak), 0, 0.4 * ak);
-    u[6].copy(u[2]).multiply(pivot(...HAND, 2.1 * ak, 0, 0));
+    L(
+      1,
+      -0.45,
+      1.38,
+      0,
+      lerp(lerp(a * 1.1 * (1 - wk), -2.4, ak), -1.45, ck),
+      wv[2] * (1 - ck),
+      lerp(lerp(wv[0], -0.4, ak), 0.5, ck)
+    );
+    L(2, 0.45, 1.38, 0, lerp(lerp(-a * 1.1, -2.4, ak), -1.45, ck), 0, lerp(0.4 * ak, -0.5, ck));
+    u[6].copy(u[2]).multiply(pivot(...HAND, lerp(2.1 * ak, 1.45, ck), 0, 0));
     /* gear stays the right way up */ L(3, -0.32, 0.75, 0, air ? 0.5 : -a * 0.95, 0, 0);
     L(4, 0.32, 0.75, 0, air ? -0.35 : a * 0.95, 0, 0);
     L(5, 0, 1.6, 0, 0, this.idle > 4 ? Math.sin(NOW * 0.8) * 0.6 : 0, 0);
     this.o.matrix.makeRotationY(this.h).setPosition(p.x, p.y, p.z);
     this.o.matrixWorldNeedsUpdate = true;
     this.lens();
-    const [c1, c2, au] = SET.sky || ['#0a2a70', '#1450b8', 0.7];
-    sky(c1, c2, au, 0.12);
+    AREAS.front();
+    const [c1, c2, au, gr = 0.12] = AREAS.sky();
+    sky(c1, c2, au, gr, AREAS.horizon());
     R3.render(main3, cam);
   },
   /* ---- the camera. It stays behind him and eases, never jumps. What stands between the two of them turns see-through (cut() in the engine), so it hardly has to come closer, and he never disappears ---- */
@@ -1641,7 +1664,7 @@ Object.assign(RUN, {
       return [to + (c + q) * e, (s - o * q) * e];
     };
     this.cy = C && Math.abs(this.cy - p.y - 2.1) < 6 ? lerp(this.cy, p.y + 2.1, k(9)) : p.y + 2.1;
-    this.far = lerp(this.far || 0, this.ride ? 7 : 0, k(3));
+    this.far = lerp(this.far || 0, this.ride ? 7 : QUEST.far(), k(3));
     const far = (this.dist + this.far) * (wide ? 1 : 1.12),
       least = Math.min(far, on ? 7 : 5.4),
       at = V3(p.x, this.cy, p.z),
@@ -1990,7 +2013,7 @@ Object.assign(RUN, {
       d = 1e9,
       under = false;
     this.spots.forEach((s, i) => {
-      const say = i < m ? (SET.clues || {})[i] : BENCHCLUES[i - m];
+      const say = i < m ? (SET.clues || {})[i] : AREAS.clues()[i - m];
       if (!say || SAVE.cogs.includes(i)) return;
       const h = Math.hypot(s[0] - p.x, s[2] - p.z),
         u = h < 9 && s[1] > p.y + 2 && !(this.camS && this.camS.R),
@@ -2006,7 +2029,7 @@ Object.assign(RUN, {
     H.told[best] = (H.told[best] || 0) + 1;
     H.at = NOW + 75;
     H.below = 0;
-    this.tell(best < m ? SET.clues[best] : BENCHCLUES[best - m]);
+    this.tell(best < m ? SET.clues[best] : AREAS.clues()[best - m]);
     this.msgT = NOW + 5;
   },
   // does he touch it? From his shoes to the top of his hat, and not through a wall or a floor
@@ -2033,7 +2056,7 @@ Object.assign(RUN, {
   hud() {
     const pd = 14,
       n = SAVE.cogs.length;
-    rect(pd + 40, 14, Math.min(150, W - 270), 52, NAVY, 0.6);
+    rect(pd + 40, 14, clamp(W - 246, 90, 190), 52, NAVY, 0.6);
     this.ways();
     const bs = 56;
     button(
@@ -2049,7 +2072,7 @@ Object.assign(RUN, {
       { iconOnly: true, on: this.pickWho }
     );
     G2.drawImage(B.face(this.who), pd + 3, 15, bs - 6, bs - 6);
-    text(FIGS[this.who], pd + bs + 10, 34, 22, { w: 700, max: W - 270 });
+    text(FIGS[this.who], pd + bs + 10, 34, 22, { w: 700, max: clamp(W - 246, 90, 190) - 32 });
     dot(pd + bs + 17, 52, 7, GOLD);
     dot(pd + bs + 17, 52, 2.6, RED);
     text(`${n} of ${this.spots.length}`, pd + bs + 29, 59, 18, { c: ICE });
@@ -2099,14 +2122,14 @@ Object.assign(RUN, {
     }
     const t = NOW - this.tip,
       tip =
-        this.msg && NOW - this.msgT < 5
+        this.msg && NOW - this.msgT < Math.max(5, this.msg.length * 0.055) /* time to read it */
           ? this.msg
           : t < 9
             ? this.touch || !wide
               ? 'Left thumb runs. Drag anywhere else to look around. Jump twice to go higher.'
               : 'W A S D or the arrow keys to run, Space to jump, E to talk. Drag to look around.'
             : t < 15
-              ? `${this.spots.length} gold cogs are loose somewhere around here. I would like them back.`
+              ? QUEST.why() || `${this.spots.length} gold cogs are loose somewhere around here. I would like them back.`
               : t < 21 && this.lever
                 ? SET.lever.tip || 'The lever with the red knob opens the whole front. I am very proud of the lever.'
                 : t < 27 && this.legs
@@ -2123,7 +2146,7 @@ Object.assign(RUN, {
     }
     if (
       this.bub &&
-      (NOW - this.bub.t > 6.5 ||
+      (NOW - this.bub.t > Math.max(6.5, 2.5 + this.bub.s.length * 0.06) ||
         Math.hypot(this.bub.l.x - this.p.x, this.bub.l.z - this.p.z) > 9 ||
         Math.abs(this.bub.l.y - this.p.y) > 5)
     )
@@ -2136,8 +2159,13 @@ Object.assign(RUN, {
         h = L.length * 22 + 42;
       if (q[2] < 1) {
         const x = clamp(q[0] - w / 2, 10, W - w - 10),
-          y = clamp(q[1] - h - 12, tip && (!wide || (x < W / 2 + 230 && x + w > W / 2 - 230)) ? 158 : 76, H - h - 200),
+          y = clamp(
+            q[1] - h - 12,
+            tip && (!wide || (x < W / 2 + 230 && x + w > W / 2 - 230)) ? this.tipEnd[1] + 8 : 76,
+            Math.max(H - h - 200, 76)
+          ),
           tx = clamp(q[0], x + 20, x + w - 20);
+        this.bub.box = [x, y, w, h + 12];
         G2.fillStyle = '#fff';
         G2.beginPath();
         G2.roundRect ? G2.roundRect(x, y, w, h, 10) : G2.rect(x, y, w, h);

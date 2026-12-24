@@ -6,7 +6,7 @@ Plain JavaScript in the browser and plain PHP on the server. Nothing to install,
 
 | Folder | What it holds |
 | --- | --- |
-| `engine/` | The 3D workshop. The files that start with `2` are the sets, with their words and steps, and the ones that start with `3` draw the pieces. `7-intro.js` is the opening, `8-build.js` the building, `9-play.js` free building, `10-run.js` play mode and `10b-roam.js` the creatures you can ride. The other `10` files are what one set adds to play mode, such as the fairground rides. `order.json` lists the order they load in. A new set always goes after the others there, because its place is part of the workshop codes. It also needs a picture in `src/sets/`, 480 by 400, for the setup |
+| `engine/` | The 3D workshop. The files that start with `2` are the sets, with their words and steps, and the ones that start with `3` draw the pieces. `7-intro.js` is the opening, `8-build.js` the building, `9-play.js` free building, `10-run.js` play mode and `10b-roam.js` the creatures you can ride. The other `10` files are what one set adds to play mode, such as the fairground rides. `11-areas.js` draws what stands around a set, `12-quest.js` runs the secrets, `13-trophies.js` the trophies and `14-news.js` the message about new boxes. Each `q-` file holds one set's surroundings, secret and talk, and `4b-tunes.js` its sounds. `order.json` lists the order they load in. A new set always goes after the others there, because its place is part of the workshop codes. It also needs a picture in `src/sets/`, 480 by 400, for the setup |
 | `src/config.js` | The words and settings around the engine, such as the elf's name |
 | `src/play.js` | Reads the child's link, fetches their setup and starts the engine |
 | `src/setup.*` | The setup wizard |
