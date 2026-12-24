@@ -16,7 +16,9 @@
         ? 'Setup is closed. Families that are set up can play.'
         : a.made >= a.max
           ? 'Every setup has been given out, so new visitors see the sorry page. Families that are set up can play.'
-          : 'Setup is open.'
+          : a.invite === false
+            ? 'Setup is open to anyone, with no invite code.'
+            : 'Setup is open.'
       : a.code === 403
         ? 'This page is switched off. Put a long code in “owner” in config.php to use it.'
         : a.code === 404

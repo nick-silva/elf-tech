@@ -67,7 +67,14 @@ function suggest(k) {
 }
 const ENDING = 'You built every bit of that yourself, and I watched the whole thing. Merry Christmas.';
 const newKid = () => {
-  const k = { name: '', set: SETS_LIST[0].id, badge: NOTICED.slice(0, 3).map(n => n.slice(0, 2)), late: false, santa: [], ending: ENDING };
+  const k = {
+    name: '',
+    set: SETS_LIST[0].id,
+    badge: NOTICED.slice(0, 3).map(n => n.slice(0, 2)),
+    late: false,
+    santa: [],
+    ending: ENDING
+  };
   k.santa = suggest(k);
   return k;
 };
@@ -102,7 +109,14 @@ function kidForm(kid, started) {
     big = el('img', { alt: '', width: 480, height: 400 }),
     bigText = el('p'),
     boxed = el('div', { className: 'first' }, big, bigText),
-    sight = el('aside', { className: 'sight' }, el('p', { className: 'cap', textContent: 'What they will see' }), pic, box, boxed);
+    sight = el(
+      'aside',
+      { className: 'sight' },
+      el('p', { className: 'cap', textContent: 'What they will see' }),
+      pic,
+      box,
+      boxed
+    );
   const look = () => {
     nameB.textContent = 'Welcome, ' + (k.name.trim() || 'builder');
     scan.replaceChildren(
@@ -182,7 +196,10 @@ function kidForm(kid, started) {
           'legend',
           {},
           'Pick their first set',
-          el('small', { textContent: 'The blueprint and the first box will be this set. The others wait on the shelf, and they can swap at any time.' })
+          el('small', {
+            textContent:
+              'The blueprint and the first box will be this set. The others wait on the shelf, and they can swap at any time.'
+          })
         ),
         el('div', { className: 'sets' }, ...picks)
       );
@@ -456,6 +473,7 @@ const WHY_NOT = {
   invite: 'The invite code was changed in the meantime. Ask the person who sent it for a new one.',
   kid: 'That child was removed in another window.',
   kids: 'There is room for six children, and no more.',
+  today: 'This internet connection has set up as many families as it can in one day. Try again tomorrow.',
   used: 'Something is mixed up here. Open the setup link again and start over.'
 };
 const whyNot = a => WHY_NOT[a.why] || WHY[a.code] || 'That did not go through. Try again.';

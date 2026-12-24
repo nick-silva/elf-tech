@@ -175,7 +175,9 @@ const test = async (name, f) => {
         await p.until(`document.getElementById('edit').open`);
       };
     await edit();
-    assert(await p.run(`document.getElementById('edit-parts').textContent.includes('the new pick shows after opening the link again')`));
+    assert(
+      await p.run(`document.getElementById('edit-parts').textContent.includes('the new pick shows after opening the link again')`)
+    );
     await p.run(`document.querySelector('#edit-parts input[value=emberkeep]').click()`);
     await p.press('#edit-yes');
     await p.until(`!document.getElementById('edit').open`);
@@ -183,7 +185,16 @@ const test = async (name, f) => {
     const old = kid('Ada'); // a page from before there was a choice doesn't lose it
     await post('office', { key: a.office, act: 'save-kid', kid: 'k1', setup: old });
     assert.equal(await set(), 'emberkeep');
-    await post('hello', { key: a.links.k1, device: 'aaaaaaaa', label: 'iPad', where: '', player: 'k1', set: 'emberkeep', step: 3, done: false });
+    await post('hello', {
+      key: a.links.k1,
+      device: 'aaaaaaaa',
+      label: 'iPad',
+      where: '',
+      player: 'k1',
+      set: 'emberkeep',
+      step: 3,
+      done: false
+    });
     await post('office', { key: a.office, act: 'save-kid', kid: 'k1', setup: { ...old, set: 'skyguard' } }); // the form was still open when the child began
     assert.equal(await set(), 'emberkeep');
     await p.until(`document.getElementById('progress').textContent.includes('Emberkeep')`, 12000);

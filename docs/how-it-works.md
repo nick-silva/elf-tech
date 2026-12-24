@@ -19,7 +19,8 @@ Plain JavaScript in the browser and plain PHP on the server. Nothing to install,
 
 ## Links and keys
 
-- Setting up needs the invite code from `config.php`. With no code there, setup is closed.
+- Setting up needs the invite code from `config.php`. With no code there, setup is closed, unless `'invite_needed' => false` opens it to
+  anyone.
 - A **play link** opens the workshop for one child. The page also receives the setups of the other children in the same family, so a parent
   can switch who is playing.
 - The **grown-up's link** is a separate secret. The server keeps only a hash of it, so a lost one can't be recovered.

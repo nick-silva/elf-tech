@@ -1,11 +1,13 @@
-// The setup wizard. It can be opened with the invite code already in the link (setup/#the-code), so that one link is all
-// a person needs. One question at a time, then the links, which are also emailed when the server can send mail.
+// The setup wizard. When the site needs an invite code, it can already be in the link (setup/#the-code), so that one link is all
+// a person needs. When it doesn't, setup/ is enough, and older links with a code in them open it just the same.
+// One question at a time, then the links, which are also emailed when the server can send mail.
 {
   const forms = [];
   let step = 0,
     at = 0,
     invite = '',
     byLink = false,
+    free = false, // no code needed here. The server says so
     made = null,
     busy = false,
     canMail = false,
@@ -193,12 +195,26 @@
     show('sorry', half);
   };
   const noRoom = a => a.code === 507 || (a.code === 403 && a.why === 'closed');
+  const codeBox = () => {
+    $('code-box').hidden = $('pass').hidden = byLink || free;
+  };
+  // is there room, and is a code needed? Asked when the page opens, and again at Start if that got no answer
+  const ask = async () => {
+    const a = await ELF.call('room', {});
+    if (a.ok && a.keep) $('keep-days').textContent = a.keep;
+    free = a.ok && a.invite === false;
+    codeBox();
+    if (a.ok && a.room === false && !made) sorry(a.why);
+    return a.ok;
+  };
+  let asked = null;
   async function letIn() {
     if (busy) return null;
     busy = true;
     $('code-bad').textContent = '';
-    const code = byLink ? invite : $('code').value.trim();
-    if (!code) {
+    if (!(await asked)) await (asked = ask());
+    const code = byLink || free ? invite : $('code').value.trim();
+    if (!code && !free) {
       busy = false;
       $('code-bad').textContent = 'Type the invite code first.';
       $('code').focus();
@@ -209,15 +225,15 @@
     if (a.ok) {
       invite = code;
       canMail = a.mail === true;
-      return code;
+      return true;
     }
     if (noRoom(a)) {
       sorry(a.code === 507 ? 'full' : 'closed');
       return null;
     }
-    if (a.code === 403 && byLink) {
-      byLink = false;
-      $('code-box').hidden = $('pass').hidden = false;
+    if (a.why === 'invite' && (byLink || free)) {
+      byLink = free = false;
+      codeBox();
     }
     $('code-bad').textContent =
       a.code === 403 ? 'That invite doesn’t work. Ask the person who sent it for a new one.' : whyNot(a);
@@ -228,9 +244,8 @@
     if (await letIn()) forms.length ? drawStep() : add();
   };
   $('pass').onclick = async () => {
-    const code = await letIn();
-    if (!code) return;
-    const u = ELF.link('setup', encodeURIComponent(code));
+    if (!(await letIn())) return;
+    const u = ELF.link('setup', encodeURIComponent(invite));
     $('pass-link').replaceChildren(el('p', { className: 'addr', textContent: u }), copyButton(u));
     $('pass-box').hidden = false;
   };
@@ -238,7 +253,6 @@
     invite = decodeURIComponent(location.hash.slice(1)).trim();
   } catch (e) {}
   byLink = !!invite;
-  $('code-box').hidden = $('pass').hidden = byLink;
   addEventListener('hashchange', () => {
     if (!forms.length) location.reload();
   });
@@ -299,7 +313,9 @@
     if (noRoom(a)) return sorry(a.code === 507 ? 'full' : 'closed');
     if (!a.ok) {
       $('make-bad').textContent =
-        a.code === 422 && a.why !== 'kids' ? 'Some of the words can’t be used. Take out links and symbols, then try again.' : whyNot(a);
+        a.code === 422 && a.why !== 'kids'
+          ? 'Some of the words can’t be used. Take out links and symbols, then try again.'
+          : whyNot(a);
       return;
     }
     links(a);
@@ -315,8 +331,5 @@
   });
   $('many').textContent = SETS_LIST.length;
   show('open');
-  ELF.call('room', {}).then(a => {
-    if (a.ok && a.keep) $('keep-days').textContent = a.keep;
-    if (a.ok && a.room === false && !made) sorry(a.why);
-  });
+  asked = ask();
 }

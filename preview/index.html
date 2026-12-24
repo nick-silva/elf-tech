@@ -12,5 +12,5 @@ const show = v => { now = v; for (const k in views) { if (frames[k]) frames[k].c
 const open = (page, key) => { if (frames[page]) frames[page].remove(); const f = frames[page] = document.createElement('iframe'); f.title = views[page]; f.allow = 'autoplay; clipboard-write'; f.src = `${page}/index.html${key ? '#' + key : ''}`; stage.append(f); show(page); };
 for (const k in views) { const b = document.createElement('button'); b.id = 't-' + k; b.textContent = views[k]; b.onclick = () => show(k); tabs.append(b); }
 addEventListener('message', e => { const m = e.data, from = Object.values(frames).find(f => f.contentWindow === e.source); if (!from || !m) return; if (m.elf === 'open' && views[m.page]) open(m.page, m.key); if (m.elf === 'call') e.source.postMessage({ elf: 'answer', id: m.id, answer: PRETEND(m.what, m.body) }, '*'); });
-open('setup', 'cocoa');
+open('setup');
 }</script></body></html>

@@ -208,7 +208,13 @@
     c.set.append(...SETS_LIST.map(s => el('option', { value: s.id, textContent: s.name })));
     // the two boxes follow the child, until somebody picks something in them
     c.follow = v => {
-      if (c.picked || c.set === document.activeElement || c.step === document.activeElement || !changed(c.step, [v.player, v.set, v.step])) return;
+      if (
+        c.picked ||
+        c.set === document.activeElement ||
+        c.step === document.activeElement ||
+        !changed(c.step, [v.player, v.set, v.step])
+      )
+        return;
       c.set.value = setOf(v.set || (data.kids[v.player] || {}).set).id;
       fillSteps(c.step, c.set.value, v.step);
     };

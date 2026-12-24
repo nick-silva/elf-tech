@@ -2,6 +2,7 @@
 // Copy this file to config.php and fill it in. config.php stays on the server and is never put on GitHub.
 return [
     'invite' => '', // the code that lets someone set up a family. Empty means nobody can
+    'invite_needed' => true, // false lets anyone set up a family without a code. The limits below still hold
     'keep_days' => 180, // a family that nobody has opened for this many days is deleted
 
     // Limits, so that a link that gets passed around can't run away. Families that are already set up are never affected by the first two.
@@ -21,5 +22,6 @@ return [
         'password' => '', // the password of the mailbox in 'from'. Add 'user' => '...' if the mailbox has another name
     ],
 
+    // 'setups_per_connection' => 10,   // optional: how many families one internet connection can set up in a day. Usually 10, or 5 when no code is needed
     // 'data' => '/a/folder/outside/the/website',   // optional: where families are kept. The usual place is the data folder here
 ];

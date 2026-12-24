@@ -15,6 +15,7 @@ const MAX_KIDS = 6;
 const MAX_DEVICES = 12;
 const MAX_ASKS = 40;
 const MAX_MAILS = 5; // to one family, ever
+const DAY = 86400;
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -68,6 +69,10 @@ if (!is_array($config)) {
 }
 $mail = new Mail($config); // not ready when config.php has no mail settings. Then the wizard doesn't offer to send anything
 $most = fn(string $name, int $usual): int => max(0, (int) ($config[$name] ?? $usual)); // a limit from config.php. An older one without it gets the usual number
+// Setup needs the invite code, unless config.php says in so many words that it doesn't. A missing, empty or misspelled setting never opens it
+$free = ($config['invite_needed'] ?? true) === false;
+$invite = trim((string) ($config['invite'] ?? ''));
+$closed = !($config['setups_open'] ?? true) || (!$free && $invite === '');
 $store = new Store($config['data'] ?? __DIR__ . '/data', max(1, (int) ($config['keep_days'] ?? 180)));
 
 // ---- tidy input ---------------------------------------------------------------------------------------------------
@@ -213,24 +218,24 @@ function office(Store $s, string $id, array $f): array {
 // ---- calls --------------------------------------------------------------------------------------------------------
 switch ($_GET['do'] ?? '') {
     case 'room': // the wizard asks whether anyone can still set up, before showing a single question
-        $why =
-            !($config['setups_open'] ?? true) || trim((string) ($config['invite'] ?? '')) === ''
-                ? 'closed'
-                : ($store->made() >= $most('max_setups', 100) || $store->families() >= $most('max_families', $most('max_setups', 100))
-                    ? 'full'
-                    : '');
-        answer(['ok' => true, 'room' => $why === '', 'why' => $why, 'keep' => $store->keepDays]);
+        $why = $closed
+            ? 'closed'
+            : ($store->made() >= $most('max_setups', 100) || $store->families() >= $most('max_families', $most('max_setups', 100))
+                ? 'full'
+                : '');
+        answer(['ok' => true, 'room' => $why === '', 'why' => $why, 'invite' => !$free, 'keep' => $store->keepDays]);
 
-    case 'open': // the wizard asks whether the invite code is right before anyone types a page of text
+    case 'open': // the wizard asks whether this visitor may set up a family, before anyone types a page of text
     case 'create':
-        $code = trim((string) ($config['invite'] ?? ''));
-        if ($code === '' || !($config['setups_open'] ?? true)) {
+        if ($closed) {
             no(403, 'closed');
         }
-        $store->slowDown('invite', 10, 900);
-        if (!is_string($in['invite'] ?? null) || !hash_equals(mb_strtolower($code), mb_strtolower(trim($in['invite'])))) {
-            $store->count('invite', 900);
-            no(403, 'invite');
+        if (!$free) {
+            $store->slowDown('invite', 10, 900);
+            if (!is_string($in['invite'] ?? null) || !hash_equals(mb_strtolower($invite), mb_strtolower(trim($in['invite'])))) {
+                $store->count('invite', 900);
+                no(403, 'invite');
+            }
         }
         // The browser may make the secret half of the grown-up's key. When an answer gets lost and the same setup is sent again, it is the same family
         $secret = $in['secret'] ?? null;
@@ -240,10 +245,14 @@ switch ($_GET['do'] ?? '') {
         if (!$again && $store->made() >= $most('max_setups', 100)) {
             no(507, 'full');
         }
+        // how many families one internet connection can set up in a day. Without a code this is what keeps one visitor from using up every place
+        $each = $most('setups_per_connection', $free ? 5 : 10);
+        if (!$again) {
+            $store->slowDown('create', $each, DAY, null, 'today');
+        }
         if ($_GET['do'] === 'open') {
             answer(['ok' => true, 'mail' => $mail->ready]);
         }
-        $store->slowDown('create', 10, 86400);
         $list = $in['kids'] ?? null;
         if (!is_array($list) || !$list || count($list) > MAX_KIDS) {
             no(422, 'kids');
@@ -278,7 +287,7 @@ switch ($_GET['do'] ?? '') {
             'progress' => [],
             'asks' => [],
         ];
-        $store->count('create', 86400);
+        $store->take('create', $each, DAY, 'today');
         $id = $store->create($f, $most('max_families', $most('max_setups', 100)), $most('max_setups', 100), $id) ?? no(507, 'full');
         answer(office($store, $id, $f) + ['office' => "$id.$secret"]);
 
@@ -289,9 +298,9 @@ switch ($_GET['do'] ?? '') {
         }
         $to = Mail::address($in['to'] ?? null) ?? no(422, 'address');
         // at most 5 for a family, 5 a day to one address, 10 a day from one connection and 50 a day in all
-        $store->slowDown('mail', 10, 86400);
-        $store->slowDown('mail to', 5, 86400, strtolower($to));
-        $store->slowDown('mail all', 50, 86400, 'all');
+        $store->slowDown('mail', 10, DAY);
+        $store->slowDown('mail to', 5, DAY, strtolower($to));
+        $store->slowDown('mail all', 50, DAY, 'all');
         $f =
             $store->change($id, function (array &$f) {
                 if (($f['mails'] ?? 0) >= MAX_MAILS) {
@@ -300,9 +309,9 @@ switch ($_GET['do'] ?? '') {
                 $f['mails'] = ($f['mails'] ?? 0) + 1;
                 return $f;
             }) ?? no(404, 'key');
-        $store->count('mail', 86400);
-        $store->count('mail to', 86400, strtolower($to));
-        $store->count('mail all', 86400, 'all');
+        $store->count('mail', DAY);
+        $store->count('mail to', DAY, strtolower($to));
+        $store->count('mail all', DAY, 'all');
         $kids = [];
         foreach ($f['kids'] as $k => $v) {
             $kids[] = [$v['name'], playKey($store, $id, $k, $v['rev'])];
@@ -491,7 +500,8 @@ switch ($_GET['do'] ?? '') {
         answer(
             [
                 'ok' => true,
-                'open' => (bool) ($config['setups_open'] ?? true) && trim((string) ($config['invite'] ?? '')) !== '',
+                'open' => !$closed,
+                'invite' => !$free,
                 'made' => $store->made(),
                 'max' => $most('max_setups', 100),
                 'families' => $store->families(),

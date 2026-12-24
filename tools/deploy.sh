@@ -44,8 +44,8 @@ if [ -n "${SITE_URL:-}" ]; then
   code() { curl -sS -o /dev/null -m 25 -w '%{http_code}' "$@" || true; }
   post() { curl -sS -m 25 -H 'Content-Type: application/json' -d "$2" "$url/api.php?do=$1" || true; }
   [ "$(code "$url/setup/")" = 200 ] && say ok 'the setup page opens' || say NO 'the setup page does not open'
-  [[ "$(post open '{"invite":"not-the-code-at-all"}')" =~ \"why\":\"(invite|full|closed)\" ]] && say ok 'the server answers and turns away a wrong code' || say NO 'the server does not answer as it should. Is this folder running PHP 8.1 or newer?'
+  [[ "$(post open '{"invite":"not-the-code-at-all"}')" =~ \"why\":\"(invite|full|closed|today)\"|\"mail\": ]] && say ok 'the server answers' || say NO 'the server does not answer as it should. Is this folder running PHP 8.1 or newer?'
   [ -z "$(curl -sS -m 25 "$url/config.php" | grep -i invite || true)" ] && say ok 'the settings file shows nothing' || say NO 'the settings file can be read: take the site down'
   c=$(code "$url/data/secret.php"); [[ "$c" =~ ^4 ]] && say ok 'the data folder is closed' || say NO "the data folder answered $c"
-  echo "The link to send people is your setup page with the invite code right after a # sign." ; exit $bad
+  echo "The link to send people is your setup page with the invite code right after a # sign. With invite_needed set to false, it is the setup page on its own." ; exit $bad
 fi

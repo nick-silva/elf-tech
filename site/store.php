@@ -241,10 +241,26 @@ final class Store {
         $who ??= self::connection($_SERVER['REMOTE_ADDR'] ?? '');
         return "$this->dir/slow/" . substr($this->sign("$what|$who|" . gmdate('Y-m-d')), 0, 20) . '.php';
     }
-    public function slowDown(string $what, int $most, int $seconds, ?string $who = null): void {
+    public function slowDown(string $what, int $most, int $seconds, ?string $who = null, string $why = 'slow down'): void {
         $hits = array_filter($this->load($this->counter($what, $who)) ?? [], fn($t) => $t > time() - $seconds);
         if (count($hits) >= $most) {
-            no(429, 'slow down');
+            no(429, $why);
+        }
+    }
+    /** Looks and counts in one go, so that many calls at the same moment can't all slip in under the limit. */
+    public function take(string $what, int $most, int $seconds, string $why): void {
+        $file = $this->counter($what, null);
+        $room = $this->locked($file, function () use ($file, $most, $seconds) {
+            $hits = array_values(array_filter($this->load($file) ?? [], fn($t) => $t > time() - $seconds));
+            if (count($hits) >= $most) {
+                return false;
+            }
+            $hits[] = time();
+            $this->write($file, $hits);
+            return true;
+        });
+        if (!$room) {
+            no(429, $why);
         }
     }
     public function count(string $what, int $seconds, ?string $who = null): void {

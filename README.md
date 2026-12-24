@@ -28,7 +28,8 @@ You need web hosting with PHP 8.1 or newer, which most ordinary hosting has. The
 3. Upload everything in `dist` to a new folder on your website, such as `elf-tech`. Include the hidden file `.htaccess`.
 4. Open `https://your-site.example/elf-tech/setup/#your-code`, with your own address and code.
 
-That last address is the one link to send to family. It opens the setup with nothing to type.
+That last address is the one link to send to family. It opens the setup with nothing to type. You can also
+[let anyone set up without a code](docs/hosting.md#let-anyone-set-up-with-no-code).
 
 Before you send it, open `https://your-site.example/elf-tech/data/secret.php`. You should see an error or an empty page. If you see a
 long code, take the folder down, because your host isn't running PHP there.

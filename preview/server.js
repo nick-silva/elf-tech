@@ -1,8 +1,7 @@
 // A pretend server for the preview. It follows the same calls as site/api.php, but keeps everything in this one browser,
 // and it skips the slowing-down and the scrambling of keys, because nobody else can reach it.
 const PRETEND = (() => {
-  const INVITE = 'cocoa',
-    KEY = 'elf-tech-preview',
+  const KEY = 'elf-tech-preview',
     MAX = 6;
   let db = {};
   try {
@@ -20,7 +19,10 @@ const PRETEND = (() => {
   };
   const line = (v, max) => {
     if (typeof v !== 'string') return null;
-    v = v.replace(/(?!\u200d)\p{C}/gu, ' ').replace(/\s+/g, ' ').trim();
+    v = v
+      .replace(/(?!\u200d)\p{C}/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     return !v || [...v].length > max || /https?:|www\.|[@<>{}]/i.test(v) ? null : v;
   };
   const kid = k => {
@@ -32,7 +34,15 @@ const PRETEND = (() => {
     const santa = (k.santa || []).map(s => line(s, 240) || no(422, 'santa'));
     if (!santa.length || santa.length > 5) no(422, 'santa');
     if (k.set != null && !/^[a-z][a-z0-9-]{0,23}$/.test(k.set)) no(422, 'set');
-    return { ...(k.set == null ? {} : { set: k.set }), name, badge, late: k.late === true, santa, ending: line(k.ending, 160) || no(422, 'ending'), link: word(22) };
+    return {
+      ...(k.set == null ? {} : { set: k.set }),
+      name,
+      badge,
+      late: k.late === true,
+      santa,
+      ending: line(k.ending, 160) || no(422, 'ending'),
+      link: word(22)
+    };
   };
   const plain = kids => Object.fromEntries(Object.entries(kids).map(([k, { link, ...v }]) => [k, v]));
   const place = m =>
@@ -65,10 +75,9 @@ const PRETEND = (() => {
   });
   const calls = {
     room() {
-      return { ok: true, room: true, why: '' };
+      return { ok: true, room: true, why: '', invite: false }; // the preview needs no code
     },
-    open(b) {
-      if (String(b.invite).trim().toLowerCase() !== INVITE) no(403, 'invite');
+    open() {
       return { ok: true, mail: true };
     },
     mail(b) {
@@ -77,7 +86,6 @@ const PRETEND = (() => {
       return { ok: true, pretend: true };
     },
     create(b) {
-      calls.open(b);
       if (!Array.isArray(b.kids) || !b.kids.length || b.kids.length > MAX) no(422, 'kids');
       const s = /^[a-z0-9]{26}$/.test(b.secret) ? b.secret : word(26),
         id = (Object.entries(db).find(([, f]) => f.office === s) || [word(12)])[0],

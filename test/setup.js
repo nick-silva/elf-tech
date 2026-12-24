@@ -22,7 +22,9 @@ const test = async (name, f) => {
   const newPage = await start(),
     on = id => `!!document.getElementById('${id}').offsetParent`,
     type = (q, i, text) =>
-      p.run(`(e => { e.value = ${JSON.stringify(text)}; e.dispatchEvent(new Event('input')) })(document.querySelectorAll('${q}')[${i}])`),
+      p.run(
+        `(e => { e.value = ${JSON.stringify(text)}; e.dispatchEvent(new Event('input')) })(document.querySelectorAll('${q}')[${i}])`
+      ),
     box = i => p.run(`document.querySelectorAll('#form textarea')[${i}].value`),
     asks = `(e => !dispatchEvent(e))(new Event('beforeunload', { cancelable: true }))`,
     families = () => fs.readdirSync(dir + '/data/families').length;
@@ -131,12 +133,48 @@ const test = async (name, f) => {
     await nap(50);
     assert(!(await p.run(asks)), 'still asks after the link was copied');
   });
+  await test('a code box where a code is needed, and none where it isn’t', async () => {
+    const seen = `[!!document.getElementById('code-box').offsetParent, !!document.getElementById('pass').offsetParent]`,
+      go = async () => {
+        await p.press('#start');
+        await p.until(on('ask-step'));
+        await p.close();
+      };
+    p = await newPage(base + 'setup/', [390, 700]);
+    await p.until(on('code-box'));
+    await p.press('#start');
+    await p.until(`/Type the invite code/.test(document.getElementById('code-bad').textContent)`);
+    await p.run(`document.getElementById('code').value = 'c'`);
+    await p.press('#pass');
+    await p.until(`/setup\\/#c$/.test(document.querySelector('#pass-link .addr')?.textContent)`);
+    await go();
+    fs.writeFileSync(dir + '/config.php', "<?php return ['invite' => 'c', 'invite_needed' => false];");
+    await nap(2100); // PHP may remember the old file for two seconds
+    for (const hash of ['', '#c', '#an-older-code']) {
+      p = await newPage(base + 'setup/' + hash, [390, 700]);
+      await p.until(`document.readyState === 'complete' && ${on('start')}`);
+      await nap(300);
+      assert.deepEqual(await p.run(seen), [false, false], hash);
+      await go();
+    }
+    let lost = true;
+    net.rule = { before: (b, what) => (what === 'room' && lost ? 'drop' : null) };
+    p = await newPage(base + 'setup/', [390, 700]);
+    await p.until(on('code-box'));
+    lost = false;
+    await go(); // the question about the code got no answer the first time, so Start asks again
+    p = null;
+  });
   await test('the sorry page fits a phone', async () => {
     fs.writeFileSync(dir + '/config.php', "<?php return ['invite' => 'c', 'setups_open' => false];");
     await nap(2100); // PHP may remember the old file for two seconds
     p = await newPage(base + 'setup/#c', [390, 700]);
     await p.until(`${on('sorry')} && document.querySelector('#sorry img').complete`);
-    assert(await p.run(`(i => i.width <= innerWidth && Math.abs(i.height / i.width - 753 / 900) < 0.02)(document.querySelector('#sorry img'))`));
+    assert(
+      await p.run(
+        `(i => i.width <= innerWidth && Math.abs(i.height / i.width - 753 / 900) < 0.02)(document.querySelector('#sorry img'))`
+      )
+    );
   });
   if (errors.length) {
     bad++;

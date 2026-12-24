@@ -21,7 +21,9 @@ const chrome = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ].find(c => c && spawnSync(c, ['--version']).status === 0);
 if (!chrome || typeof WebSocket === 'undefined') {
-  console.log(`${path.basename(process.argv[1], '.js')} checks SKIPPED: ${chrome ? 'they need node 22 or newer' : 'no Chrome found, so set CHROME to its path'}`);
+  console.log(
+    `${path.basename(process.argv[1], '.js')} checks SKIPPED: ${chrome ? 'they need node 22 or newer' : 'no Chrome found, so set CHROME to its path'}`
+  );
   process.exit(0);
 }
 fs.cpSync(process.env.DIST || path.join(__dirname, '..', 'dist'), dir, { recursive: true });

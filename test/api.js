@@ -236,7 +236,14 @@ const test = async (name, f) => {
     A = a;
   });
   await test('names and words: no web addresses in a name, and joined emoji stay whole', async () => {
-    for (const [name, code] of [['evil.com', 422], ['x.com', 422], ['my-site.example', 422], ['J.J.', 200], ['St. John', 200], ['Zoë', 200]])
+    for (const [name, code] of [
+      ['evil.com', 422],
+      ['x.com', 422],
+      ['my-site.example', 422],
+      ['J.J.', 200],
+      ['St. John', 200],
+      ['Zoë', 200]
+    ])
       assert.equal((await call('office', { key: A.office, act: 'save-kid', kid: 'k1', setup: kid(name) })).code, code, name);
     const o = await call('office', { key: A.office, act: 'save-kid', kid: 'k1', setup: kid('Ada', { santa: ['Hi 👩‍🚀!'] }) });
     assert.equal(o.kids.k1.santa[0], 'Hi 👩‍🚀!');
@@ -253,6 +260,34 @@ const test = async (name, f) => {
     const r = await call('open', { invite: '' });
     assert.equal(r.code, 403);
     assert.equal(r.why, 'closed');
+  });
+  await test('only a plain false lets people in without a code, and old links still work then', async () => {
+    const say = c => fs.writeFileSync(dir + '/config.php', `<?php return ${c};`);
+    for (const v of ["'false'", '0', "''", 'null', 'true', '[]']) {
+      calm();
+      say(`['invite' => 'cocoa', 'invite_needed' => ${v}]`);
+      assert.equal((await call('room', {})).invite, true, v);
+      assert.deepEqual(
+        [(await call('open', {})).why, (await call('create', { kids: [kid('H')], start })).why],
+        ['invite', 'invite'],
+        v
+      );
+      say(`['invite' => '', 'invite_needed' => ${v}]`);
+      assert.equal((await call('open', { invite: '' })).why, 'closed', v);
+    }
+    for (const c of ["['invite' => 'cocoa', 'invite_needed' => false]", "['invite_needed' => false]"]) {
+      say(c);
+      const r = await call('room', {});
+      assert.deepEqual([r.room, r.invite], [true, false]);
+      for (const old of [{}, { invite: '' }, { invite: 'cocoa' }, { invite: 'an older code' }])
+        assert((await call('open', old)).ok);
+    }
+    assert((await call('create', { kids: [kid('H')], start })).ok);
+    say("['invite_needed' => false, 'setups_open' => false]");
+    assert.deepEqual(
+      [(await call('room', {})).why, (await call('create', { kids: [kid('H')], start })).why],
+      ['closed', 'closed']
+    );
   });
   console.log(n + ' checks passed');
   process.exit(0);

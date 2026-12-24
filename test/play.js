@@ -32,7 +32,8 @@ const test = async (name, f) => {
     const p = await newPage(url(key), [390, 700]);
     tabs.push(p);
     await p.until(READY, 30000);
-    for (const [k, step] of Object.entries(builds || {})) await p.run(`place({ who: '${k}', set: 'scorpion', step: ${step} }); begin()`);
+    for (const [k, step] of Object.entries(builds || {}))
+      await p.run(`place({ who: '${k}', set: 'scorpion', step: ${step} }); begin()`);
     return p;
   };
   const at = (p, k) => p.run(STEPS_OF(k));
@@ -116,15 +117,18 @@ const test = async (name, f) => {
   await test('requests with signs the server refuses still arrive, and one that is refused doesn’t hold up the next', async () => {
     const a = await family('Ada'),
       p = await open(a.links.k1);
-    const ask = (set, note) => p.run(`ME.asks.push({ at: Date.now() + ${++asked}, set: '${set}', note: '${note}' }); store(); sendAsks()`);
+    const ask = (set, note) =>
+      p.run(`ME.asks.push({ at: Date.now() + ${++asked}, set: '${set}', note: '${note}' }); store(); sendAsks()`);
     await ask('Space station', 'I <3 rockets, see www.rockets.example or me@home');
     await ask('A castle', 'with a moat');
-    assert.deepEqual(
-      (await office(a, 'look')).asks.map(q => q.text).reverse(),
-      ['Space station. I 3 rockets, see rockets.example or me home', 'A castle. with a moat']
-    );
+    assert.deepEqual((await office(a, 'look')).asks.map(q => q.text).reverse(), [
+      'Space station. I 3 rockets, see rockets.example or me home',
+      'A castle. with a moat'
+    ]);
     let first = true;
-    net.rule = { before: (b, what) => what === 'ask' && first && ((first = false), { code: 422, text: '{"ok":false,"why":"text"}' }) };
+    net.rule = {
+      before: (b, what) => what === 'ask' && first && ((first = false), { code: 422, text: '{"ok":false,"why":"text"}' })
+    };
     await ask('A volcano', '');
     await ask('A lighthouse', '');
     assert.equal((await office(a, 'look')).asks[0].text, 'A lighthouse');
@@ -195,17 +199,26 @@ const test = async (name, f) => {
   while (picks.length) {
     patience();
     const six = picks.splice(0, 6),
-      a = await post('create', { invite: 'c', kids: six.map(set => ({ ...kid('Ada'), ...(set ? { set } : {}) })), start: [38, -118] });
-    for (const [i, set] of six.entries())
-      await test(set ? `the whole first visit is about the ${set} set when that is the pick` : 'without a pick, a child starts with the first set', async () => {
-        const p = await open(a.links['k' + (i + 1)]),
-          r = await p.run(FIRST_VISIT),
-          id = set || all[0];
-        assert.equal(r.why, undefined);
-        assert.deepEqual(r.at, [id, id, id]);
-        assert.equal(r.step, 1);
-        assert.deepEqual([r.wrong, r.stray, r.named], [[], [], true]);
+      a = await post('create', {
+        invite: 'c',
+        kids: six.map(set => ({ ...kid('Ada'), ...(set ? { set } : {}) })),
+        start: [38, -118]
       });
+    for (const [i, set] of six.entries())
+      await test(
+        set
+          ? `the whole first visit is about the ${set} set when that is the pick`
+          : 'without a pick, a child starts with the first set',
+        async () => {
+          const p = await open(a.links['k' + (i + 1)]),
+            r = await p.run(FIRST_VISIT),
+            id = set || all[0];
+          assert.equal(r.why, undefined);
+          assert.deepEqual(r.at, [id, id, id]);
+          assert.equal(r.step, 1);
+          assert.deepEqual([r.wrong, r.stray, r.named], [[], [], true]);
+        }
+      );
   }
   await nap(100);
   if (errors.length) {

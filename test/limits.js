@@ -72,6 +72,36 @@ const test = async (name, f) => {
     const c = await call('count', { key: owner });
     assert.deepEqual([c.made, c.max, c.per_family, c.per_day], [100, 100, 500, 6000]);
   });
+  await test('one connection sets up five families a day without a code, and ten with one', async () => {
+    const send = (c = {}) => call('create', { ...c, kids: [kid], start: [38, -118] }),
+      ok = r => r.filter(a => a.ok).length,
+      was = fs.readdirSync(dir + '/data/families'),
+      setups = fs.readFileSync(dir + '/data/setups.php');
+    fs.rmSync(dir + '/data/setups.php');
+    calm();
+    set({ max_families: 200, invite_needed: false });
+    const r = await many(12, () => send());
+    assert.equal(ok(r), 5, 'all at the same moment');
+    assert(r.every(a => a.ok || (a.code === 429 && a.why === 'today')));
+    assert.equal((await call('open')).why, 'today', 'said before anybody types a page of text');
+    assert.equal((await call('room')).room, true);
+    calm();
+    const secret = 'abcdefghijkmnpqrstuvwxyz23';
+    set({ max_families: 200 });
+    assert.equal(ok(await many(14, () => send({ invite: 'c' }))), 10);
+    calm();
+    set({ max_families: 200, invite_needed: false, setups_per_connection: 2 });
+    assert.equal(ok([await send({ secret }), await send(), await send()]), 2);
+    assert((await send({ secret })).ok, 'a second try after a lost answer is not a new family');
+    calm();
+    set({ max_families: 200, max_setups: 3, invite_needed: false });
+    assert.equal((await send()).code, 507, 'the limit on all families holds without a code');
+    assert.equal((await call('room')).why, 'full');
+    set({ max_families: 200, max_setups: 3, invite_needed: false, owner });
+    assert.equal((await call('count', { key: owner })).invite, false);
+    for (const f of fs.readdirSync(dir + '/data/families')) if (!was.includes(f)) fs.rmSync(dir + '/data/families/' + f);
+    fs.writeFileSync(dir + '/data/setups.php', setups);
+  });
   await test('a site from before the limits counts the families it has', async () => {
     fs.unlinkSync(dir + '/data/setups.php');
     set({ max_setups: 2 });

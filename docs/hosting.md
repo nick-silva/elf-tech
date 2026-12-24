@@ -39,9 +39,23 @@ A link gets passed around, so there are limits. These numbers apply until you pu
 - When every setup is used, or setup is closed, the wizard says sorry before it asks anything. Families that are set up carry on.
 - Past a daily limit, a child sees "The workshop is resting" and is asked to come back tomorrow. A workshop that is already open keeps
   going, and the grown-up's page always works. The day starts at midnight UTC.
+- One internet connection can set up 10 families a day, or 5 when no code is needed. People who share a connection share that number. Add
+  `'setups_per_connection' => 20` if a whole class sets up from one place.
 - Changing `invite` stops the old setup link. Families that are set up keep working.
 - The limits don't stop anyone from loading the pages themselves. A first visit to the workshop is about 600 KB, and browsers keep the big
   files until they change.
+
+## Let anyone set up, with no code
+
+Setup asks for the invite code unless you say otherwise. To open it to everybody, add this line to `config.php`:
+
+```php
+    'invite_needed' => false,
+```
+
+The link to send is then `https://your-site.example/elf-tech/setup/`. Older links with a code after the `#` keep working. Anyone who finds
+the page can now set up a family and have the links emailed to an address they type, so keep `max_setups` at a number you are happy with.
+Take the line out, or set it to `true`, to ask for the code again. Families that are set up aren't affected.
 
 ## See how much it's used
 
@@ -68,7 +82,7 @@ This works in your own copy of the repository. Do this once:
 | Secret | What it is |
 | --- | --- |
 | `SFTP_HOST`, `SFTP_USERNAME`, `SFTP_PASSWORD` | The login from step 1 |
-| `INVITE_CODE` | The code people need to set up a family, 10 characters or more |
+| `INVITE_CODE` | The code people need to set up a family, 10 characters or more. You can switch it off in `config.php` later |
 | `SITE_URL` | The folder's address, such as `https://your-site.example/elf-tech` |
 | `MAIL_FROM`, `MAIL_PASSWORD`, `MAIL_HOST` | Only if you want the links emailed |
 
