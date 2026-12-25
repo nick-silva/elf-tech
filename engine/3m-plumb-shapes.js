@@ -491,7 +491,7 @@ Object.assign(SHAPE, {
     g.col = c;
   },
   plumbletter(g, q) {
-    const w = (PLUMBABC[q] || '').length / 5 || 3;
+    const w = (PLUMBABC[q[0]] || '').length / 5 || 3;
     plumbType(g, q, (-(w - 1) / 2) * 0.34, 0, 0, 0.34, 0.24);
   },
   plumbtrade(g) {

@@ -1,9 +1,9 @@
 /* ============================================================
-   THE PLUMBING SHOP. A pair of twins, a van, a drain snake with a nice face, and a pipe that goes a long way down. All drawn here.
+   THE FAMILY FIRM. Two brothers, one shop, a van, a drain snake with a nice face, and a pipe that goes a long way down. All drawn here.
    The shop stands at the back, the Down Pipe is on the left, the van on the right, and the way out is over the pavement in front.
    Groups: 1 left half of the front, 2 right half, 3 the snake, 4 its neck and head, 5 the wheel of the big tap, 6 the water out of it
    ============================================================ */
-const PLUMBCO = 'Drip Twins'; // the name over the door, and the only place it is written. Up to 13 letters, dots and spaces
+const PLUMBCO = 'Silva Bros.'; // the name over the door, and the only place it is written. A copy for other families puts another name here: up to 13 letters, dots and spaces. A dot is part of the letter before it, because saved builds count the pieces
 Object.assign(COL, {
   plumbWall: '#d9734a',
   plumbWall2: '#c25f3b',
@@ -60,7 +60,7 @@ SETS.plumbers = {
       plumbpuddle: 'Bucket'
     }
   },
-  blurb: 'Two plumbers, one van, and a pipe with a whole level at the bottom of it.',
+  blurb: 'Two brothers, one van, and a pipe with a whole level at the bottom of it.',
   ending:
     'Every joint is tight, {name}. The shop is open, the tap works, and the Down Pipe is waiting. There is a job at the bottom of it.',
   box: ['#0d4f63', '#1fb7a6', '#ffd27a'],
@@ -69,7 +69,7 @@ SETS.plumbers = {
     'The Down Pipe. Eight curved sections. Water pushes harder the deeper you go, so the joints overlap.',
     'The shop floor. The counter, the fittings, and one demonstration toilet. It is not connected. Please.',
     'Ground floor walls. The front hangs on hidden hinges and opens in two halves.',
-    'The flat upstairs, where the twins live. The sink has dripped since they moved in. They are waiting for a plumber.',
+    'The flat upstairs, where the brothers live. The sink has dripped since they moved in. They are waiting for a plumber.',
     'Upper walls. Warm bricks outside, warm pipes inside.',
     'The roof, with a water tank. Height makes pressure: ten metres up is one whole atmosphere more.',
     'The sign. One part for each letter, so spelling is now an engineering job.',
@@ -229,7 +229,7 @@ SETS.plumbers = {
     plumbelbow: [
       'I am the bent one. In pipes, an elbow is how you get round a corner.',
       'There is a job down the pipe. It leaks in six places. I counted five, got wet, and counted again.',
-      'Land on a rusty and it comes up shiny. They complain first and thank you after. Same as Tee.'
+      'Land on a rusty and it comes up shiny. They complain first and thank you after. Same as my brother.'
     ],
     plumbtee: [
       'I am the one with three ends. A tee joint goes left, right and up. I also cannot decide.',
@@ -258,7 +258,7 @@ SETS.plumbers = {
     ],
     plumbpuddle: [
       'It started as a drip. Now I have a lake with a kitchen in it.',
-      'The twins said they would come at nine. They did not say which nine.',
+      'The boys said they would come at nine. They did not say which nine.',
       'I wear the umbrella indoors. That is the sort of week it has been.'
     ]
   },
@@ -384,8 +384,11 @@ SETS.plumbers = {
       all = name.reduce((n, q) => n + wide(q), 0),
       squash = Math.min(1, 13.6 / all),
       letters = name
-        .map((q, i) => [q, r3((name.slice(0, i).reduce((n, v) => n + wide(v), 0) + wide(q) / 2 - all / 2) * squash)])
-        .filter(([q]) => q !== ' '),
+        .map((q, i) => [
+          name[i + 1] === '.' ? q + '.' : q,
+          r3((name.slice(0, i).reduce((n, v) => n + wide(v), 0) + wide(q) / 2 - all / 2) * squash)
+        ])
+        .filter(([q]) => q !== ' ' && q !== '.'),
       half = Math.ceil(letters.length / 2),
       put = L => L.map(([q, x]) => ['plumbletter', [q], 'plumbLamp', x, 12.05, -2.3]);
     return [
@@ -496,7 +499,7 @@ SETS.plumbers = {
             parts: [['plumbdesk', [], 'plumbCop', 4.2, 1.2, -7.6]]
           },
           {
-            say: 'Two shelves of fittings. Elbows, tees, caps, unions. The twins were named after the top shelf.',
+            say: 'Two shelves of fittings. Elbows, tees, caps, unions. The brothers were named after the top shelf.',
             parts: [
               ['plumbfits', [], 'plumbDeep', 0.6, 1.2, -16.3],
               ['plumbfits', [], 'plumbDeep', 4.2, 1.2, -16.3]
@@ -557,7 +560,7 @@ SETS.plumbers = {
           { say: 'The first floor. Four plates.', parts: slab(5.6, 'plumbslab') },
           { say: 'Brass trim, all the way round.', parts: trim(5.6, 'gold') },
           {
-            say: 'Nine carpet tiles. The twins wanted one colour each. This is what a compromise looks like.',
+            say: 'Nine carpet tiles. The brothers wanted one colour each. This is what a compromise looks like.',
             parts: [0, 1, 2].flatMap(j => X.map((x, i) => ['tile', [4, 4], (i + j) % 2 ? 'plumbTurq' : 'plumbPlum', x, 6, Z[j]]))
           },
           {
@@ -588,7 +591,7 @@ SETS.plumbers = {
             ]
           },
           {
-            say: 'Tee. The younger twin by nine minutes, and he brings a plunger to breakfast.',
+            say: 'Tee. The younger brother by nine minutes, and he brings a plunger to breakfast.',
             parts: fig('plumbtee', 0.4, -9, 6.4)
           }
         ]
@@ -759,7 +762,7 @@ SETS.plumbers = {
             parts: [van('plumbladder', [], 'plumbSun', 5.3, -1.6, 1), van('plumbload', [], 'plumbCop', 5.3, -1.6, -0.85)]
           },
           {
-            say: 'Elbow. The older twin by nine minutes, and he has never once stopped mentioning it.',
+            say: 'Elbow. The older brother by nine minutes, and he has never once stopped mentioning it.',
             parts: fig('plumbelbow', 5.4, 9.2)
           }
         ]
