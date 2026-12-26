@@ -273,7 +273,7 @@ const plumbDeco = (g, s, L, a, b) => {
     if (h < 0.3) {
       inside(g, [T3(x, y, -7.4), RX(Math.PI / 2)], () => {
         g.color('gold').cyl(0, 0, 0, 1.3, 1.3, 0.4, 16);
-        g.color('white').cyl(0, 0.4, 0, 1.08, 1.08, 0.06, 16);
+        g.color('white').cyl(0, 0.36, 0, 1.08, 1.08, 0.1, 16);
       });
       inside(g, [T3(x, y, -6.9), RZ(h * 9 - 1.4)], () => g.color('red').box(0, -0.1, 0, 0.14, 0.95, 0.06));
     } else if (h < 0.62) {
@@ -281,7 +281,7 @@ const plumbDeco = (g, s, L, a, b) => {
       g.color('plumbIron').cyl(x, y, -6.6, 0.85, 0.85, 0.5, 10);
     } else {
       g.color('plumbIron').box(x, y - 0.4, -7.4, 1.9, 2.9, 0.3);
-      g.color(s.th === 'boiler' ? 'glow' : '#ffe9a8').box(x, y - 0.1, -7.2, 1.4, 2.3, 0.1);
+      g.color(s.th === 'boiler' ? 'glow' : '#ffe9a8').box(x, y - 0.1, -7.22, 1.4, 2.3, 0.14);
       g.color('plumbIron')
         .box(x, y - 0.1, -7.1, 0.12, 2.3, 0.06)
         .box(x, y + 1, -7.1, 1.4, 0.12, 0.06);
@@ -297,7 +297,7 @@ const plumbDeco = (g, s, L, a, b) => {
         .cyl(x, g0 + 1.4, -5.4, 3, 3, 0.3, 18, false)
         .cyl(x, g0 + 5, -5.4, 3, 3, 0.3, 18, false);
       g.color('plumbIron').box(x, g0 + 2.2, -2.7, 2, 1.7, 0.5);
-      g.color('glow').box(x, g0 + 2.5, -2.42, 1.4, 1.1, 0.06);
+      g.color('glow').box(x, g0 + 2.5, -2.44, 1.4, 1.1, 0.1);
     }
   if (s.th === 'pond')
     for (let x = X0 + 1.5; x < X1; x += 2.6) {
@@ -338,7 +338,8 @@ const plumbChunk = (s, a, b, who) => {
     y0 = s.up - 3;
   g.at();
   plumbDeco(g, s, L, a, b);
-  const isPipe = (x, y) => L.pipes.some(q => q.cy === y && (q.cx === x || q.cx + 1 === x));
+  const isPipe = (x, y) => L.pipes.some(q => q.cy === y && (q.cx === x || q.cx + 1 === x)),
+    over = (x, y) => (L.at(x, y) === 1 && !isPipe(x, y) ? 0 : 0.03);
   for (let y = y0; y < y0 + s.n; y++) {
     let x = a;
     while (x < b) {
@@ -353,7 +354,7 @@ const plumbChunk = (s, a, b, who) => {
       if (t === 2) {
         g.color('plumbSteel').box((x + 0.5) * C, (y + 1) * C - 0.3, -0.4, C, 0.3, 3.2);
         g.color('plumbIron').box((x + 0.5) * C, (y + 1) * C - 0.5, 1, C, 0.22, 0.2);
-        for (const i of [0.35, 0.85, 1.35, 1.85]) g.box(x * C + i - 0.1, (y + 1) * C, -0.4, 0.14, 0.03, 2.9);
+        for (const i of [0.35, 0.85, 1.35, 1.85]) g.box(x * C + i - 0.1, (y + 1) * C - 0.03, -0.4, 0.14, 0.06, 2.9);
         if (L.at(x - 1, y) !== 2 || L.at(x + 1, y) !== 2) {
           const e = L.at(x - 1, y) !== 2 ? x * C + 0.3 : (x + 1) * C - 0.3;
           g.color('plumbCop').box(e, (y + 1) * C - 0.4, -4.4, 0.3, 0.3, 5);
@@ -376,7 +377,7 @@ const plumbChunk = (s, a, b, who) => {
       }
       x++;
     }
-    // the top of every open brick: studs, or snow
+    // the top of every open brick: studs, or snow. It stands a little above the brick and past its open ends: two colors in one place flicker
     for (let x = a; x < b; x++)
       if (
         L.at(x, y) === 1 &&
@@ -384,13 +385,16 @@ const plumbChunk = (s, a, b, who) => {
         L.at(x, y + 1) !== 1 &&
         (y + 1 < y0 + s.n || s.th === 'snow' || s.th === 'shaft')
       ) {
-        const X = (x + 0.5) * C,
+        const l = over(x - 1, y),
+          r = over(x + 1, y),
+          X = (x + 0.5) * C,
+          M = X + (r - l) / 2,
           Y = (y + 1) * C;
         if (s.th === 'snow') {
-          g.color('#ffffff').box(X, Y - 0.5, -0.7, C, 0.52, 4.7);
+          g.color('#ffffff').box(M, Y - 0.5, -0.7, C + l + r, 0.53, 4.7);
           g.box(X - 0.5 + plumbHash(x, 1) * 0.9, Y - 0.95, 1.55, 0.7, 0.5, 0.14);
         } else {
-          g.color(K.top).box(X, Y - 0.3, -0.72, C, 0.3, 4.6);
+          g.color(K.top).box(M, Y - 0.3, -0.72, C + l + r, 0.33, 4.6);
           for (const i of [-0.5, 0.5])
             for (const z of [0.9, -0.1, -1.1, -2.1]) {
               g.at(X + i, Y, z);
@@ -404,11 +408,11 @@ const plumbChunk = (s, a, b, who) => {
   for (const q of L.leaks.filter(IN)) {
     g.color(K.pipe);
     g.noEdge = true;
-    inside(g, [T3(q.x - 3, q.y, -2.2), RZ(-Math.PI / 2)], () => g.cyl(0, 0, 0, 0.55, 0.55, 6, 12));
+    inside(g, [T3(q.x - 2.96, q.y, -2.2), RZ(-Math.PI / 2)], () => g.cyl(0, 0, 0, 0.55, 0.55, 5.92, 12));
     g.noEdge = false;
     g.color('plumbIron');
     for (const d of [-3, 2.6]) inside(g, [T3(q.x + d, q.y, -2.2), RZ(-Math.PI / 2)], () => g.cyl(0, 0, 0, 0.78, 0.78, 0.4, 12));
-    for (const d of [-2.8, 2.8]) g.color(K.pipe).box(q.x + d, q.y - 0.3, -5, 0.7, 0.7, 5);
+    for (const d of [-2.8, 2.8]) g.color(K.pipe).box(q.x + d, q.y - 0.3, -5.02, 0.7, 0.7, 5.04);
   }
   for (const q of L.valves.filter(IN)) {
     g.color('plumbIron')
@@ -424,9 +428,9 @@ const plumbChunk = (s, a, b, who) => {
       g.cyl(q.x + Math.cos(i * 1.047 + 0.5) * 1.12, q.y + 0.2, -0.1 + Math.sin(i * 1.047 + 0.5) * 1.12, 0.12, 0.1, 0.1, 6);
   }
   for (const q of L.vents.filter(IN)) {
-    g.color('#17212b').box(q.x, q.y, -0.1, 1.5, 0.1, 1.7);
+    g.color('#17212b').box(q.x, q.y, -0.1, 1.5, 0.23, 1.7);
     g.color('orange');
-    for (const d of [-0.55, -0.18, 0.18, 0.55]) g.box(q.x + d, q.y + 0.1, -0.1, 0.14, 0.1, 1.7);
+    for (const d of [-0.55, -0.18, 0.18, 0.55]) g.box(q.x + d, q.y + 0.2, -0.1, 0.14, 0.08, 1.62);
     g.color('plumbSun').box(q.x, q.y - 0.3, 1.56, 1.5, 0.3, 0.06);
   }
   for (const q of L.drips.filter(IN)) {
@@ -839,8 +843,9 @@ Object.assign(RUN, {
     cam.clearViewOffset();
     cam.fov = 30;
     cam.aspect = W / H;
-    cam.near = 4;
-    cam.far = 420;
+    // only as deep as the level is: a phone may have few steps to tell near from far
+    cam.near = dist - 14;
+    cam.far = dist + 60;
     cam.up.set(0, 1, 0);
     cam.position.set(X, c.y + dist * 0.115, dist * 0.993);
     cam.lookAt(X, c.y, 0);

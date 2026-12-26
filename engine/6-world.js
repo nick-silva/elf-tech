@@ -274,23 +274,27 @@ const shaft = (() => {
   const s = new THREE.Scene(),
     g = new Geo();
   const D = 34;
+  // the lit boxes the elves wave from: high enough for a hat with a hop in it, and nothing of the shaft runs through them
+  const TALL = 5,
+    boxes = LEVELS.map((n, i) => -D * (i + 1) + 6),
+    inBox = (a, b) => boxes.some(y => b > y && a < y + TALL + 0.6);
   for (let i = 0; i < 48; i++) {
     const y = -i * 4;
     g.color('#2f7ad8');
     g.box(-6, y, -6, 0.5, 4, 0.5).box(6, y, -6, 0.5, 4, 0.5).box(-6, y, 6, 0.5, 4, 0.5).box(6, y, 6, 0.5, 4, 0.5);
-    g.color('#1d5cbe')
-      .box(0, y, -6, 12, 0.4, 0.4)
-      .box(-6, y, 0, 0.4, 0.4, 12)
-      .box(6, y, 0, 0.4, 0.4, 12)
-      .box(0, y, 6, 12, 0.4, 0.4);
+    g.color('#1d5cbe');
+    if (inBox(y, y + 0.4)) g.box(-5.12, y, -6, 1.76, 0.4, 0.4).box(5.12, y, -6, 1.76, 0.4, 0.4);
+    else g.box(0, y, -6, 12, 0.4, 0.4);
+    g.box(-6, y, 0, 0.4, 0.4, 12).box(6, y, 0, 0.4, 0.4, 12).box(0, y, 6, 12, 0.4, 0.4);
     for (let k = 0; k < 3; k++)
       if (rnd() < 0.55) {
         const w = 1.5 + rnd() * 3,
           side = Math.floor(rnd() * 3),
           u = (rnd() - 0.5) * 7;
         g.color(rnd() < 0.12 ? RED : rnd() < 0.5 ? '#174fae' : '#2566c8');
-        if (side === 0) g.box(u, y + 0.6, -6.6, w, 2.6, 0.8);
-        else g.box(side === 1 ? -6.6 : 6.6, y + 0.6, u, 0.8, 2.6, w);
+        if (side === 0) {
+          if (!inBox(y + 0.6, y + 3.2) || Math.abs(u) - w / 2 > 4.24) g.box(u, y + 0.6, -6.6, w, 2.6, 0.8);
+        } else g.box(side === 1 ? -6.6 : 6.6, y + 0.6, u, 0.8, 2.6, w);
       }
   }
   for (const [x, z, c] of [
@@ -302,9 +306,12 @@ const shaft = (() => {
     g.color(c).cyl(x, -192, z, 0.16, 0.16, 200, 6);
   for (let i = 0; i < 14; i++) {
     const x = (rnd() - 0.5) * 7,
-      y = -8 - i * 12,
+      y0 = -8 - i * 12,
       z = -5.7,
-      r = 0.9 + rnd() * 0.8;
+      r = 0.9 + rnd() * 0.8,
+      e = r * 1.27,
+      hit = boxes.find(b => y0 + e > b && y0 - e < b + TALL + 0.6),
+      y = hit === undefined ? y0 : y0 > hit + 2.8 ? hit + TALL + 0.7 + e : hit - 0.1 - e;
     g.anim = [8, rnd() * 6, (i % 2 ? 1 : -1) * 1.4, 0];
     g.off = [x, y, z];
     g.color(i % 3 ? '#cfe2fb' : GOLD);
@@ -321,11 +328,11 @@ const shaft = (() => {
   LEVELS.forEach((n, i) => {
     const y = -D * (i + 1) + 6;
     g.color('#ffffff').box(0, y, -6.1, 8.4, 0.3, 1);
-    g.color('#ffe7a8').box(0, y + 0.3, -6.9, 8, 3.6, 0.2);
+    g.color('#ffe7a8').box(0, y + 0.3, -6.9, 8, TALL, 0.2);
     g.color('#ffffff')
-      .box(-4.1, y, -6.2, 0.3, 4.2, 1)
-      .box(4.1, y, -6.2, 0.3, 4.2, 1)
-      .box(0, y + 3.9, -6.2, 8.4, 0.3, 1);
+      .box(-4.1, y, -6.2, 0.3, TALL + 0.6, 1)
+      .box(4.1, y, -6.2, 0.3, TALL + 0.6, 1)
+      .box(0, y + TALL + 0.3, -6.2, 8.4, 0.3, 1);
     for (let k = 0; k < 3; k++) {
       g.anim = [6, k * 1.7, 5, 0.35];
       g.at(-2.4 + k * 2.3, y + 0.3, -5.9);
