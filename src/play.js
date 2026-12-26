@@ -1,7 +1,10 @@
-// Reads the key from the link, fetches that kid's setup, then starts the 3D workshop with it.
+// Reads the key from the link, fetches that kid's setup, then starts the 3D workshop with it. On the page for anyone (try/) there is no key
+// and no setup: the words come from anyone.js, and the server only counts the visit.
 (async () => {
   const note = document.getElementById('door'),
-    key = location.hash.slice(1),
+    here = document.currentScript.src, // the engine's files are beside this one, whichever page asked for it
+    guest = typeof ANYONE === 'undefined' ? null : ANYONE,
+    key = guest ? 'anyone' : location.hash.slice(1),
     CACHE = 'elf-tech-setup-' + key.split('.').slice(0, 2).join('.');
   const keep = v => {
     try {
@@ -31,7 +34,15 @@
   // Only the server's own word counts. A web server also answers 404 while files are being replaced, and that says nothing about the link.
   const SAVE = 'elf-tech-' + key.split('.')[0],
     refused = a => a.code === 404 && (a.why === 'key' || a.why === 'gone');
-  let a = await ELF.call('family', { key });
+  let a = await ELF.call(guest ? 'visit' : 'family', guest ? {} : { key });
+  if (guest && a.ok)
+    a = {
+      ok: true,
+      id: 'anyone', // a family's number has 12 letters, so this never meets one on the same device
+      first: 'visitor',
+      start: guest.start,
+      kids: { visitor: guest }
+    };
   if (a.ok) keep(a);
   else if (refused(a)) {
     keep(null);
@@ -43,7 +54,14 @@
         sessionStorage.removeItem(SAVE + '-link');
       } catch (e) {}
     return tell('This link has been retired', 'Ask whoever set up your workshop for the new one.');
-  } else if (a.code === 429 && a.why === 'rest')
+  } else if (guest && a.code === 403 && a.why === 'closed')
+    return tell('This door is closed', 'The elves have locked up for now. Thank you for stopping by.');
+  else if (guest && a.code === 429)
+    return tell(
+      'The workshop is resting',
+      'So many visitors came by today that the printers need to cool down. Come back tomorrow, and anything you have built will still be here.'
+    );
+  else if (a.code === 429 && a.why === 'rest')
     return tell(
       'The workshop is resting',
       'So many builders came by today that the printers need to cool down. Your build is safe. Come back tomorrow and carry on where you left off.'
@@ -84,7 +102,8 @@
       santa: v.santa,
       ending: v.ending,
       set: v.set, // the one they start with
-      welcome: 'Everything checks out. Santa said you might drop in.',
+      welcome: v.welcome || 'Everything checks out. Santa said you might drop in.',
+      last: v.last,
       ...(v.late
         ? {
             list: {
@@ -102,7 +121,9 @@
     first: a.first,
     players,
     start: a.start,
+    reword: guest && guest.reword,
     async call(what, opts, who) {
+      if (guest) return { ok: true, status: 200, json: async () => ({ ok: true }) }; // nobody looks after a visitor's screen, so nothing leaves it
       const body = what === 'ask' ? { text: clean(opts.body), player: who } : JSON.parse(opts.body);
       if (what === 'hello' && !DATA.started) delete body.set; // only looking at the front door, so there is no place to report yet
       const r = await ELF.call(what, { ...body, key });
@@ -117,7 +138,7 @@
   const load = src =>
     new Promise((ok, bad) => {
       const s = document.createElement('script');
-      s.src = src;
+      s.src = new URL(src, here);
       s.onload = ok;
       s.onerror = bad;
       document.head.append(s);

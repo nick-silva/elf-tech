@@ -34,6 +34,9 @@ That last address is the one link to send to family. It opens the setup with not
 Before you send it, open `https://your-site.example/elf-tech/data/secret.php`. You should see an error or an empty page. If you see a
 long code, take the folder down, because your host isn't running PHP there.
 
+The page `try/` in the same folder shows the whole workshop to anyone, with no setup and no name. Send that one to people who just want a
+look.
+
 [More about hosting](docs/hosting.md) covers emailing the links, limits, updates and seeing how much it's used.
 
 ## A look inside

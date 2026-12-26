@@ -185,7 +185,7 @@ const test = async (name, f) => {
     for (let i = 0; i < 600 && SAVE.step < 1; i++) { if (i % 20 === 19) { B.auto(); await nap(); } tick(0.05); }
     at.push(SET.id);
     const others = ORDER().filter(o => o !== id).map(o => SETS[o].name);
-    return { at, id, step: SAVE.step, name: SETS[id].name, wrong: [...said].filter(s => others.some(o => s.toLowerCase().includes(o.toLowerCase()))), named: [...said].some(s => s.includes(SETS[id].name)), stray: [...said].filter(s => id !== 'scorpion' && /pyramid|scorpion/i.test(s)) };
+    return { at, id, said: [...said], step: SAVE.step, name: SETS[id].name, wrong: [...said].filter(s => others.some(o => s.toLowerCase().includes(o.toLowerCase()))), named: [...said].some(s => s.includes(SETS[id].name)), stray: [...said].filter(s => id !== 'scorpion' && /pyramid|scorpion/i.test(s)) };
   } catch (e) { return { why: e.message }; } })()`;
   await test('a pick that is no set at all opens the workshop with the first one', async () => {
     const a = await post('create', { invite: 'c', kids: [{ ...kid('Ada'), set: 'constructor' }], start: [38, -118] }),
@@ -196,6 +196,70 @@ const test = async (name, f) => {
   });
   const all = (await (await fetch(base + 'sets.js')).text()).match(/"id":"[^"]+/g).map(s => s.slice(6)),
     picks = [undefined, ...all];
+  // The page that anyone can open: no key, no setup, and nothing in it about one child or one special morning
+  const visit = async rule => {
+    patience();
+    net.rule = rule || null;
+    const p = await newPage(base + 'try/', [390, 700]);
+    tabs.push(p);
+    return p;
+  };
+  await test('the page for anyone: a whole first visit, with no name, no list and no Christmas morning', async () => {
+    const calls = [],
+      p = await visit({ before: (b, what) => void calls.push([what, b]) });
+    await p.until(READY, 30000);
+    const r = await p.run(FIRST_VISIT);
+    assert.equal(r.why, undefined);
+    assert.deepEqual([r.at, r.step], [['scorpion', 'scorpion', 'scorpion'], 1]);
+    assert.deepEqual([r.wrong, r.named], [[], true]);
+    const lines = await p.run(`[...WHO.santa, WHO.welcome, ...CONFIG.guideHello,
+        ...Object.values(SETS).map(s => s.ending + ' ' + WHO.ending)].map(sayName)`),
+      not = /nice list|wish list|christmas|tonight|\bpresents?\b|deliver|by name|undefined|null|\{|, [.,]/i;
+    assert.deepEqual([lines.length, [...lines, ...r.said].filter(s => not.test(s))], [20, []]);
+    assert(
+      lines.some(s => s.includes(r.name)),
+      'Santa names the first box'
+    );
+    assert(r.said.includes('Welcome, builder') && r.said.includes('Workshop door'));
+    assert.equal(await p.run(`ORDER().length`), all.length);
+    await p.run(`ME.asks.push({ set: 'A boat', note: 'big', at: 'now', sent: false }); sendAsks().then(hello)`);
+    assert.equal(await p.run('ME.asks[0].sent'), true);
+    assert.deepEqual(calls, [['visit', {}]], 'nothing but the visit itself reaches the server');
+  });
+  await test('the page for anyone keeps the build on the device, apart from a family’s', async () => {
+    const a = await family('Ada'),
+      p = await visit();
+    await p.until(READY, 30000);
+    await p.run(`window.old = true; localStorage.clear(); sessionStorage.clear(); location.reload()`); // nobody has been here before
+    await p.until(`!window.old && ${READY}`, 30000);
+    assert.deepEqual([await p.run('begun()'), await p.run('WHO.name')], [false, 'builder']);
+    await p.run(`place({ set: 'moonbase', step: 7 }); begin()`);
+    await (await open(a.links.k1, { k1: 30 })).close();
+    tabs.pop();
+    await p.run('window.old = true; location.reload()');
+    await p.until(`!window.old && ${READY}`, 30000);
+    assert.equal(await at(p, 'visitor'), 0);
+    assert.equal(await p.run(STEPS_OF('visitor', 'moonbase')), 7);
+    const q = await visit({ before: () => ({ code: 500 }) }); // someone who has been here before gets in while the server is down
+    await q.until(READY, 30000);
+    assert.equal(await q.run(STEPS_OF('visitor', 'moonbase')), 7);
+    net.rule = null;
+    const f = await open(a.links.k1);
+    assert.deepEqual([await at(f, 'k1'), await f.run('WHO.name')], [30, 'Ada']);
+  });
+  await test('the page for anyone says sorry when its day is full, when it is closed, and when nobody answers', async () => {
+    for (const [code, why, head] of [
+      [429, 'rest', 'The workshop is resting'],
+      [403, 'closed', 'This door is closed']
+    ]) {
+      const p = await visit({ before: () => ({ code, text: JSON.stringify({ ok: false, why }) }) });
+      await p.until(DOOR + ` === '${head}'`);
+      await p.run('localStorage.clear()');
+    }
+    const p = await visit({ before: () => ({ code: 500 }) });
+    await p.until(DOOR + ` === 'The North Pole is not answering'`);
+    net.rule = null;
+  });
   while (picks.length) {
     patience();
     const six = picks.splice(0, 6),

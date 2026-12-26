@@ -10,6 +10,7 @@ return [
     'setups_open' => true, // false closes setup at once
     'opens_per_family' => 500, // how often one family can open the workshop in a day. After that, a kind message says to come back tomorrow
     'opens_per_day' => 6000, // the same for all families together. The day starts at midnight UTC
+    'opens_by_anyone' => 1000, // how often the page that needs no setup (try/) can be opened in a day, counted apart from the families. 0 closes it
     'owner' => '', // a long random code of your own, 16 characters or more. It opens the page with the counts: count/#the-code
 
     // To email the links after setup, fill in both of these. Without them everything else works, and nothing is emailed.

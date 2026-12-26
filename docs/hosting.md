@@ -25,6 +25,20 @@ each child and a separate link for the grown-up. Add these two settings next to 
   server, which you can read over SFTP but not in a browser.
 - Mail goes at most 5 times for a family, 5 times a day to one address, 10 times a day from one connection and 50 times a day in all.
 
+## A link for anyone, with no setup
+
+`https://your-site.example/elf-tech/try/` opens the whole workshop at once, from the front door to the ending, with every set. Santa's
+words there suit anybody on any day of the year. There is no name in them, no wish list and no grown-up's page, and a build is kept only on the
+device it was made on. It uses none of your setups. Change the words in `src/anyone.js`.
+
+It can be opened 1,000 times a day, and 100 times a day from one connection. That is counted apart from the families, so a busy day there
+never keeps a family out. Past the limit, visitors are asked to come back tomorrow. To change the number, add this line to `config.php`. A
+`0` closes the page:
+
+```php
+    'opens_by_anyone' => 1000,
+```
+
 ## Limits
 
 A link gets passed around, so there are limits. These numbers apply until you put others in `config.php`:
@@ -60,7 +74,8 @@ Take the line out, or set it to `true`, to ask for the code again. Families that
 ## See how much it's used
 
 Put a long random code after `'owner' =>` in `config.php`, 16 characters or more. Then open
-`https://your-site.example/elf-tech/count/#that-code`. It shows how many setups and openings there were, and names no family.
+`https://your-site.example/elf-tech/count/#that-code`. It shows how many setups, openings and visits to `try/` there were, and
+names no family.
 
 ## Update a site that is already up
 

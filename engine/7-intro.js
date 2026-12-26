@@ -475,7 +475,7 @@ SC.badge = {
       };
     WHO.scan.forEach((c, i) => row(c[0], c[1], this.read ? 1 : clamp(this.p * 4 - i), i));
     if (LS && s > 0.5) row(LS.ask, good ? LS.good : (NOW * 3) % 1 < 0.7 ? LS.bad : '', 1, 3, good ? '#fff' : GOLD);
-    if (good) row('Nice list', 'confirmed', clamp((s - gt - 0.2) * 2), LS ? 4 : 3, '#fff');
+    if (good) row(...(WHO.last || ['Nice list', 'confirmed']), clamp((s - gt - 0.2) * 2), LS ? 4 : 3, '#fff');
     if (good && s > gt + 1)
       button('down', 'Take the lift down', cx - 150, Math.min(H - 76, yy + 142), 300, 58, () => go('shaft'), {
         kind: 'red',

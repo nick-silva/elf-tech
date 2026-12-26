@@ -63,6 +63,14 @@ cut(
   '<div id="door"><h1>Elf Tech</h1><p>Finding the North Pole.</p><button type="button" hidden>Try again</button></div>\n<script src="../api.js"></script><script src="play.js"></script>\n</body>'
 );
 put('play/index.html', page);
+// the page for anyone: the same, with its own words in front, and something for a message app to show beside the link
+cut(
+  /<title>Elf Tech<\/title>\n/,
+  '<title>Elf Tech</title>\n<meta property="og:title" content="Elf Tech"><meta property="og:description" content="Step into a workshop under the North Pole, and build a brick set piece by piece.">\n'
+);
+cut(/<script src="play.js"><\/script>/, '<script src="anyone.js"></script><script src="../play/play.js"></script>');
+put('try/index.html', page);
+put('try/anyone.js', read('src', 'anyone.js'));
 for (const p of ['setup', 'office']) {
   put(`${p}/index.html`, read('src', p + '.html').replace('@@CSP@@', csp));
   put(`${p}/${p}.js`, read('src', p + '.js'));
@@ -110,7 +118,15 @@ if (!preview) {
         return `${a}${to}?v=${v}`;
       })
     );
-  for (const f of ['play/play.js', 'play/index.html', 'setup/index.html', 'office/index.html', 'count/index.html']) stamp(f); // play.js first, because its own mark depends on the marks in it
+  for (const f of [
+    'play/play.js',
+    'play/index.html',
+    'try/index.html',
+    'setup/index.html',
+    'office/index.html',
+    'count/index.html'
+  ])
+    stamp(f); // play.js first, because its own mark depends on the marks in it
 }
 if (config) put('config.php', config);
 console.log(out, 'is ready');

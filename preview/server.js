@@ -77,6 +77,9 @@ const PRETEND = (() => {
     room() {
       return { ok: true, room: true, why: '', invite: false }; // the preview needs no code
     },
+    visit() {
+      return { ok: true };
+    },
     open() {
       return { ok: true, mail: true };
     },

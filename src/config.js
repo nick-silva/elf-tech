@@ -5,7 +5,7 @@ let asker = null; // whose request is being sent. One that waited for the line g
 const CONFIG = {
   guide: 'Juniper Volt', // the elf engineer who talks them through it
   guideJob: 'Chief Fabrication Engineer',
-  players: FAMILY.players, // { k1: { name, scan, list?, welcome, santa: [...], ending, set? } }
+  players: FAMILY.players, // { k1: { name, scan, list?, welcome, santa: [...], ending, set?, last? } }
   first: FAMILY.first,
   saveKey: 'elf-tech-' + FAMILY.id, // where this family's progress is kept on this device
   // The engineer, right after Santa.
@@ -38,9 +38,13 @@ const CONFIG = {
 // like snap: ['snap1.mp3', 'snap2.mp3']. Leave a list empty to keep the built-in sound.
 const RECORDINGS = { snap: [], unsnap: [], clatter: [] };
 let WHO = CONFIG.players[CONFIG.first]; // whoever is playing now
+// a page for people we don't know puts a few lines another way. For a family there are none
+const REWORD = new Map(FAMILY.reword || []),
+  OURS = new RegExp([...REWORD.keys()].join('|') || '(?!)', 'g');
 const sayName = s =>
   s
     .replaceAll('{Hello}', 'Hello, ' + WHO.name)
     .replaceAll('{name}', WHO.name)
     .replaceAll('{guide}', CONFIG.guide)
-    .replaceAll('{job}', CONFIG.guideJob);
+    .replaceAll('{job}', CONFIG.guideJob)
+    .replace(OURS, s => REWORD.get(s));

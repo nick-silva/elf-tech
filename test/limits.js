@@ -181,6 +181,29 @@ const test = async (name, f) => {
     assert((await call('family', { key: A.links.k1 })).ok);
     fs.rmdirSync(f);
   });
+  await test('the page for anyone has its own limit, and never takes an opening from a family', async () => {
+    set({ max_setups: 9, opens_by_anyone: 12, opens_per_day: 2, owner });
+    assert((await call('family', { key: A.links.k1 })).ok);
+    const was = JSON.stringify(stored('days')),
+      r = await many(40, () => call('visit'));
+    assert.deepEqual([r.filter(a => a.ok).length, r.filter(a => a.code === 429 && a.why === 'rest').length], [12, 28]);
+    assert.deepEqual(stored('visits'), { [day()]: [12, 28] });
+    assert.equal(JSON.stringify(stored('days')), was);
+    set({ max_setups: 9, owner });
+    calm();
+    assert((await call('family', { key: A.links.k1 })).ok, 'a family was kept out');
+    const c = await call('count', { key: owner });
+    assert.deepEqual([c.anyone, c.visits, c.made], [1000, { [day()]: [12, 28] }, 4]);
+  });
+  await test('one connection can’t use up the visits of a day, and 0 closes the page', async () => {
+    calm();
+    const r = await many(120, () => call('visit'));
+    assert.equal(r.filter(a => a.ok).length, 100);
+    calm();
+    set({ opens_by_anyone: 0 });
+    assert.deepEqual([(await call('visit')).code, (await call('visit')).why], [403, 'closed']);
+    assert((await call('family', { key: A.links.k1 })).ok);
+  });
   await test('the counts need the owner’s code', async () => {
     set({ max_setups: 9 });
     assert.equal((await call('count', { key: '' })).code, 403);

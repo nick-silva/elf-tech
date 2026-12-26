@@ -199,11 +199,28 @@ final class Store {
             return true;
         } // a counter that can't be saved never keeps a child out
     }
+    /** Counts one visit to the page for anyone. False when it has had its share for the day (UTC). The number per day is all that is kept. */
+    public function visit(int $all): bool {
+        return $this->locked('visits', function () use ($all) {
+            $file = "$this->dir/visits.php";
+            $v = $this->load($file) ?? [];
+            [$sum, $away] = $v[gmdate('Y-m-d')] ?? [0, 0];
+            $in = $sum < $all;
+            $v[gmdate('Y-m-d')] = [$sum + ($in ? 1 : 0), $away + ($in ? 0 : 1)];
+            ksort($v);
+            $this->write($file, array_slice($v, -30, null, true));
+            return $in;
+        });
+    }
     /** For the owner's page: openings and turned-away visits by day, and the most that one family opened it today. No names, no families. */
     public function days(): array {
         $v = $this->load("$this->dir/days.php") ?? [];
         $now = ($v['day'] ?? '') === gmdate('Y-m-d');
-        return ['busiest' => $now && ($v['families'] ?? []) ? max($v['families']) : 0, 'days' => $v['days'] ?? []];
+        return [
+            'busiest' => $now && ($v['families'] ?? []) ? max($v['families']) : 0,
+            'days' => $v['days'] ?? [],
+            'visits' => $this->load("$this->dir/visits.php") ?? [],
+        ];
     }
 
     /** Families nobody has opened for a long time go by themselves. So do old counters. */

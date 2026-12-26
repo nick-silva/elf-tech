@@ -338,6 +338,17 @@ switch ($_GET['do'] ?? '') {
         }
         answer(['ok' => true, 'id' => $id, 'first' => $me, 'start' => $f['start'], 'kids' => (object) plain($f['kids'])]);
 
+    case 'visit': // the page for anyone (try/). It needs no key and gets nothing back. It is only counted, apart from the families, so a busy day there never keeps a family out
+        $all = $most('opens_by_anyone', 1000);
+        if ($all === 0) {
+            no(403, 'closed');
+        }
+        $store->take('visit', 100, DAY, 'rest'); // one connection can't use up the day for everyone else
+        if (!$store->visit($all)) {
+            no(429, 'rest');
+        }
+        answer(['ok' => true]);
+
     case 'hello': // a screen says where it is, and picks up anything the parent asked for
         [$id, $me] = byPlayKey($store, $in);
         $d = $in['device'] ?? '';
@@ -508,6 +519,7 @@ switch ($_GET['do'] ?? '') {
                 'per_family' => $most('opens_per_family', 500),
                 'per_day' => $most('opens_per_day', 6000),
                 'today' => gmdate('Y-m-d'),
+                'anyone' => $most('opens_by_anyone', 1000),
             ] + $store->days(),
         );
 
